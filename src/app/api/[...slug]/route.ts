@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { prisma, resolveDatabaseUrl } from '@/lib/prisma';
 import { jsonError, jsonOk } from '@/lib/helpers';
 import { handleDangKy, handleDangNhap, handleDangXuat, handleThongTin } from '@/server/handlers/auth';
 import { handleCapNhatCauHinh, handleGetCauHinh, handleUploadAnh } from '@/server/handlers/cauHinh';
@@ -26,13 +26,20 @@ async function routeApi(req: NextRequest, context: { params: Promise<{ slug: str
 
     // Health check endpoint to verify DB connection on Vercel
     if (path === 'health' && method === 'GET') {
-      const hasDbUrl = Boolean(process.env.DATABASE_URL);
+      const hasDbUrl = Boolean(resolveDatabaseUrl());
       if (!hasDbUrl) {
         return jsonError('Chưa cấu hình biến môi trường DATABASE_URL trên Vercel.', 500);
       }
       await prisma.$queryRaw`SELECT 1`;
-      const userCount = await prisma.nguoiDung.count();
-      return jsonOk({ db: 'connected', users: userCount }, 'Hệ thống & PostgreSQL hoạt động bình thường');
+      const [userCount, catCount, prodCount] = await Promise.all([
+        prisma.nguoiDung.count(),
+        prisma.danhMuc.count(),
+        prisma.sanPham.count(),
+      ]);
+      return jsonOk(
+        { db: 'connected', users: userCount, categories: catCount, products: prodCount },
+        'Hệ thống & PostgreSQL hoạt động bình thường',
+      );
     }
 
     // Auth routes
@@ -81,7 +88,7 @@ async function routeApi(req: NextRequest, context: { params: Promise<{ slug: str
     const e = err as { code?: string; message?: string };
     const msg = e?.message || '';
 
-    if (!process.env.DATABASE_URL || msg.includes('Environment variable not found: DATABASE_URL')) {
+    if (!resolveDatabaseUrl() || msg.includes('Environment variable not found: DATABASE_URL')) {
       return jsonError(
         'Chưa cấu hình biến môi trường DATABASE_URL trên Vercel. Vui lòng kết nối PostgreSQL (Neon/Supabase) trong Vercel Settings → Environment Variables.',
         500,
