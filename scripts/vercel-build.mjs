@@ -1,33 +1,57 @@
 import { execSync } from 'node:child_process';
 
-function run(cmd) {
-  console.log(`\n> ${cmd}`);
-  execSync(cmd, { stdio: 'inherit', env: process.env });
+function normalizeUrl(raw, forMigration = false) {
+  if (!raw) return undefined;
+  try {
+    const parsed = new URL(raw);
+    parsed.searchParams.delete('channel_binding');
+    if (!forMigration && parsed.hostname.includes('-pooler.') && !parsed.searchParams.has('pgbouncer')) {
+      parsed.searchParams.set('pgbouncer', 'true');
+    }
+    return parsed.toString();
+  } catch {
+    return raw;
+  }
 }
 
-const dbUrl =
-  process.env.DATABASE_URL ||
-  process.env.POSTGRES_PRISMA_URL ||
-  process.env.POSTGRES_URL ||
-  process.env.NEON_DATABASE_URL ||
-  process.env.SUPABASE_DB_URL;
+function run(cmd, customEnv = process.env) {
+  console.log(`\n> ${cmd}`);
+  execSync(cmd, { stdio: 'inherit', env: customEnv });
+}
 
-if (dbUrl && !process.env.DATABASE_URL) {
-  process.env.DATABASE_URL = dbUrl;
+const migrationUrl = normalizeUrl(
+  process.env.DATABASE_URL_UNPOOLED ||
+    process.env.POSTGRES_URL_NON_POOLING ||
+    process.env.DATABASE_URL ||
+    process.env.POSTGRES_URL ||
+    process.env.POSTGRES_PRISMA_URL,
+  true,
+);
+
+const runtimeUrl = normalizeUrl(
+  process.env.DATABASE_URL ||
+    process.env.POSTGRES_PRISMA_URL ||
+    process.env.POSTGRES_URL ||
+    process.env.DATABASE_URL_UNPOOLED,
+  false,
+);
+
+if (runtimeUrl) {
+  process.env.DATABASE_URL = runtimeUrl;
 }
 
 run('npx prisma generate');
 
 const isRemoteDb =
-  dbUrl &&
-  !dbUrl.includes('localhost') &&
-  !dbUrl.includes('127.0.0.1');
+  migrationUrl &&
+  !migrationUrl.includes('localhost') &&
+  !migrationUrl.includes('127.0.0.1');
 
 if (isRemoteDb) {
   console.log('Detected remote PostgreSQL URL — syncing schema and seeding initial data...');
   try {
-    run('npx prisma db push --skip-generate');
-    run('npx tsx prisma/seed.ts');
+    run('npx prisma db push --skip-generate', { ...process.env, DATABASE_URL: migrationUrl });
+    run('npx tsx prisma/seed.ts', { ...process.env, DATABASE_URL: migrationUrl });
   } catch (err) {
     console.warn('Warning: Automatic db push/seed skipped or failed during build:', err?.message || err);
   }
