@@ -27,11 +27,23 @@ export async function apiRequest<T = unknown>(
 		headers,
 	});
 
-	const json = (await response.json()) as ApiResponse<T>;
+	const rawText = await response.text();
+	let json: ApiResponse<T> | null = null;
+	if (rawText) {
+		try {
+			json = JSON.parse(rawText) as ApiResponse<T>;
+		} catch {
+			// Non-JSON response (e.g. HTML 500/502 page from server)
+		}
+	}
 
-	if (!response.ok) {
-		const firstError = json.errors ? Object.values(json.errors)[0]?.[0] : undefined;
-		throw new Error(firstError || json.message || 'Có lỗi xảy ra, vui lòng thử lại');
+	if (!response.ok || !json) {
+		const firstError = json?.errors ? Object.values(json.errors)[0]?.[0] : undefined;
+		throw new Error(
+			firstError ||
+				json?.message ||
+				`Máy chủ trả về lỗi HTTP ${response.status} (vui lòng kiểm tra cấu hình DATABASE_URL trên Vercel)`,
+		);
 	}
 
 	return json;

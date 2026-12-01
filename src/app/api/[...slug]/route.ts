@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
-import { jsonError } from '@/lib/helpers';
+import { prisma } from '@/lib/prisma';
+import { jsonError, jsonOk } from '@/lib/helpers';
 import { handleDangKy, handleDangNhap, handleDangXuat, handleThongTin } from '@/server/handlers/auth';
 import { handleCapNhatCauHinh, handleGetCauHinh, handleUploadAnh } from '@/server/handlers/cauHinh';
 import { handleDuLieuTrangChu, handleTongQuan } from '@/server/handlers/thongKe';
@@ -18,51 +19,89 @@ export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 async function routeApi(req: NextRequest, context: { params: Promise<{ slug: string[] }> }) {
-  const { slug } = await context.params;
-  const path = (slug || []).join('/');
-  const method = req.method.toUpperCase();
+  try {
+    const { slug } = await context.params;
+    const path = (slug || []).join('/');
+    const method = req.method.toUpperCase();
 
-  // Auth routes
-  if (path === 'auth/dang-nhap' && method === 'POST') return handleDangNhap(req);
-  if (path === 'auth/dang-ky' && method === 'POST') return handleDangKy(req);
-  if (path === 'auth/dang-xuat' && method === 'POST') return handleDangXuat(req);
-  if (path === 'auth/thong-tin' && method === 'GET') return handleThongTin(req);
+    // Health check endpoint to verify DB connection on Vercel
+    if (path === 'health' && method === 'GET') {
+      const hasDbUrl = Boolean(process.env.DATABASE_URL);
+      if (!hasDbUrl) {
+        return jsonError('Chưa cấu hình biến môi trường DATABASE_URL trên Vercel.', 500);
+      }
+      await prisma.$queryRaw`SELECT 1`;
+      const userCount = await prisma.nguoiDung.count();
+      return jsonOk({ db: 'connected', users: userCount }, 'Hệ thống & PostgreSQL hoạt động bình thường');
+    }
 
-  // Site config & image upload
-  if (path === 'cau-hinh' && method === 'GET') return handleGetCauHinh();
-  if (path === 'cau-hinh/cap-nhat' && method === 'POST') return handleCapNhatCauHinh(req);
-  if (path === 'upload-anh' && method === 'POST') return handleUploadAnh(req);
+    // Auth routes
+    if (path === 'auth/dang-nhap' && method === 'POST') return await handleDangNhap(req);
+    if (path === 'auth/dang-ky' && method === 'POST') return await handleDangKy(req);
+    if (path === 'auth/dang-xuat' && method === 'POST') return await handleDangXuat(req);
+    if (path === 'auth/thong-tin' && method === 'GET') return await handleThongTin(req);
 
-  // Home bundle & Dashboard stats
-  if (path === 'trang-chu/du-lieu' && method === 'GET') return handleDuLieuTrangChu();
-  if (path === 'thong-ke/tong-quan' && method === 'GET') return handleTongQuan(req);
+    // Site config & image upload
+    if (path === 'cau-hinh' && method === 'GET') return await handleGetCauHinh();
+    if (path === 'cau-hinh/cap-nhat' && method === 'POST') return await handleCapNhatCauHinh(req);
+    if (path === 'upload-anh' && method === 'POST') return await handleUploadAnh(req);
 
-  // SePay auto deposit
-  if (path === 'sepay/thong-tin' && method === 'GET') return handleSePayThongTin();
-  if (path === 'sepay/kiem-tra' && method === 'POST') return handleSePayKiemTra(req);
-  if (path === 'sepay/webhook' && method === 'POST') return handleSePayWebhook(req);
+    // Home bundle & Dashboard stats
+    if (path === 'trang-chu/du-lieu' && method === 'GET') return await handleDuLieuTrangChu();
+    if (path === 'thong-ke/tong-quan' && method === 'GET') return await handleTongQuan(req);
 
-  // Orders & Deposits & Accounts custom endpoints
-  if (path === 'don-hang/mua-ngay' && method === 'POST') return handleMuaNgay(req);
-  if (path === 'don-hang/cua-toi' && method === 'GET') return handleDonHangCuaToi(req);
-  if (path === 'don-hang/chi-tiet-cua-toi' && (method === 'GET' || method === 'POST')) {
-    return handleChiTietDonHangCuaToi(req);
+    // SePay auto deposit
+    if (path === 'sepay/thong-tin' && method === 'GET') return await handleSePayThongTin();
+    if (path === 'sepay/kiem-tra' && method === 'POST') return await handleSePayKiemTra(req);
+    if (path === 'sepay/webhook' && method === 'POST') return await handleSePayWebhook(req);
+
+    // Orders & Deposits & Accounts custom endpoints
+    if (path === 'don-hang/mua-ngay' && method === 'POST') return await handleMuaNgay(req);
+    if (path === 'don-hang/cua-toi' && method === 'GET') return await handleDonHangCuaToi(req);
+    if (path === 'don-hang/chi-tiet-cua-toi' && (method === 'GET' || method === 'POST')) {
+      return await handleChiTietDonHangCuaToi(req);
+    }
+    if (path === 'nap-tien/cua-toi' && method === 'GET') return await handleNapTienCuaToi(req);
+    if (path === 'tai-khoan-game/them-nhieu' && method === 'POST') return await handleTaiKhoanGameBulk(req);
+
+    // Wallet & RBAC sync endpoints
+    if (path === 'vi-tien/dieu-chinh' && method === 'POST') return await handleViTienDieuChinh(req);
+    if (path === 'vai-tro/gan-quyen' && method === 'POST') return await handleVaiTroGanQuyen(req);
+    if (path === 'nguoi-dung/gan-vai-tro' && method === 'POST') return await handleNguoiDungGanVaiTro(req);
+
+    // Generic CRUD for all 38 resources
+    const [resource, action] = slug || [];
+    if (resource && isCrudResource(resource)) {
+      return await handleCrudRequest(req, resource, action);
+    }
+
+    return jsonError(`Endpoint /api/${path} không tồn tại`, 404);
+  } catch (err: unknown) {
+    console.error('[API Error]', err);
+    const e = err as { code?: string; message?: string };
+    const msg = e?.message || '';
+
+    if (!process.env.DATABASE_URL || msg.includes('Environment variable not found: DATABASE_URL')) {
+      return jsonError(
+        'Chưa cấu hình biến môi trường DATABASE_URL trên Vercel. Vui lòng kết nối PostgreSQL (Neon/Supabase) trong Vercel Settings → Environment Variables.',
+        500,
+      );
+    }
+    if (e?.code === 'P2021' || msg.includes('does not exist')) {
+      return jsonError(
+        'Database PostgreSQL chưa có bảng dữ liệu. Vui lòng chạy lệnh: npx prisma db push && npm run db:seed',
+        500,
+      );
+    }
+    if (e?.code === 'P1001' || msg.includes("Can't reach database server")) {
+      return jsonError(
+        'Không thể kết nối tới máy chủ PostgreSQL. Vui lòng kiểm tra lại DATABASE_URL trên Vercel.',
+        500,
+      );
+    }
+
+    return jsonError(msg || 'Lỗi máy chủ không xác định', 500);
   }
-  if (path === 'nap-tien/cua-toi' && method === 'GET') return handleNapTienCuaToi(req);
-  if (path === 'tai-khoan-game/them-nhieu' && method === 'POST') return handleTaiKhoanGameBulk(req);
-
-  // Wallet & RBAC sync endpoints
-  if (path === 'vi-tien/dieu-chinh' && method === 'POST') return handleViTienDieuChinh(req);
-  if (path === 'vai-tro/gan-quyen' && method === 'POST') return handleVaiTroGanQuyen(req);
-  if (path === 'nguoi-dung/gan-vai-tro' && method === 'POST') return handleNguoiDungGanVaiTro(req);
-
-  // Generic CRUD for all 38 resources
-  const [resource, action] = slug || [];
-  if (resource && isCrudResource(resource)) {
-    return handleCrudRequest(req, resource, action);
-  }
-
-  return jsonError(`Endpoint /api/${path} không tồn tại`, 404);
 }
 
 export async function GET(req: NextRequest, context: { params: Promise<{ slug: string[] }> }) {
