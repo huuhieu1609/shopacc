@@ -1,0 +1,288 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useParams, useSearchParams } from 'next/navigation';
+import { UserLayout } from '../components/core/UserLayout';
+import { apiRequest } from '../services/api';
+import { formatCurrencyVND } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+
+interface PurchasedAccount {
+	id_tai_khoan_game: number;
+	ten_san_pham: string;
+	gia_ban: number;
+	raw: string;
+	tai_khoan: string;
+	mat_khau: string;
+	gmail: string;
+	mat_khau_gmail: string;
+	thong_tin_khac: string;
+	ghi_chu?: string;
+}
+
+interface OrderDetailResponse {
+	id_don_hang: number;
+	ma_don_hang: string;
+	tong_tien: number;
+	tien_giam: number;
+	tien_phai_tra: number;
+	phuong_thuc_thanh_toan: string;
+	trang_thai: string;
+	ngay_tao?: string;
+	khach_hang: {
+		ho_ten: string;
+		ten_dang_nhap: string;
+		email: string;
+	};
+	tai_khoan_da_mua: PurchasedAccount[];
+}
+
+export default function OrderDetail(): JSX.Element {
+	const { id } = useParams() as { id: string };
+	const searchParams = useSearchParams();
+	const isJustBought = searchParams.get('new') === '1';
+
+	const [order, setOrder] = useState<OrderDetailResponse | null>(null);
+	const [loading, setLoading] = useState(true);
+	const [error, setError] = useState('');
+	const [copiedKey, setCopiedKey] = useState('');
+	const toast = useToast();
+
+	useEffect(() => {
+		if (!id) return;
+		let mounted = true;
+		setLoading(true);
+		setError('');
+
+		apiRequest<OrderDetailResponse>('/don-hang/chi-tiet-cua-toi', {
+			method: 'POST',
+			body: JSON.stringify({ id_don_hang: Number(id) }),
+		})
+			.then((res) => {
+				if (mounted && res.data) {
+					setOrder(res.data);
+				}
+			})
+			.catch((err) => {
+				if (mounted) {
+					setError(err instanceof Error ? err.message : 'Không thể tải thông tin tài khoản đơn hàng');
+				}
+			})
+			.finally(() => {
+				if (mounted) setLoading(false);
+			});
+
+		return () => {
+			mounted = false;
+		};
+	}, [id]);
+
+	const copyText = (val: string, key: string) => {
+		if (!val) return;
+		navigator.clipboard?.writeText(val);
+		setCopiedKey(key);
+		toast.success('Đã sao chép vào bộ nhớ tạm');
+		setTimeout(() => setCopiedKey(''), 1800);
+	};
+
+	const renderCopyCell = (value: string, key: string) => {
+		if (!value) {
+			return <span style={{ color: 'var(--muted)' }}>—</span>;
+		}
+		return (
+			<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+				<code
+					style={{
+						background: '#fff8f1',
+						padding: '4px 8px',
+						borderRadius: '6px',
+						border: '1px solid var(--border)',
+						fontWeight: 700,
+						color: 'var(--text)',
+						fontSize: '0.88rem',
+						wordBreak: 'break-all',
+					}}
+				>
+					{value}
+				</code>
+				<button
+					type="button"
+					onClick={() => copyText(value, key)}
+					style={{
+						padding: '4px 8px',
+						borderRadius: '6px',
+						border: '1px solid var(--primary)',
+						background: copiedKey === key ? 'var(--primary)' : '#fff',
+						color: copiedKey === key ? '#fff' : 'var(--primary)',
+						fontWeight: 700,
+						fontSize: '0.74rem',
+						cursor: 'pointer',
+						flexShrink: 0,
+					}}
+				>
+					{copiedKey === key ? 'Đã chép' : 'Chép'}
+				</button>
+			</div>
+		);
+	};
+
+	return (
+		<UserLayout>
+			<div className="page-container" style={{ maxWidth: '1160px' }}>
+				<div style={{ marginBottom: '16px', fontSize: '0.88rem', color: 'var(--text-light)' }}>
+					<Link href="/" style={{ color: 'var(--primary)', fontWeight: 600, textDecoration: 'none' }}>
+						Trang chủ
+					</Link>
+					{' / '}
+					<Link href="/lich-su-don-hang" style={{ color: 'var(--primary)', fontWeight: 600, textDecoration: 'none' }}>
+						Lịch sử đơn hàng
+					</Link>
+					{order && ` / ${order.ma_don_hang}`}
+				</div>
+
+				{isJustBought && order && (
+					<div
+						style={{
+							background: '#ecfdf5',
+							border: '1px solid #10b981',
+							color: '#065f46',
+							padding: '16px 20px',
+							borderRadius: '14px',
+							marginBottom: '20px',
+							fontWeight: 700,
+						}}
+					>
+						Mua tài khoản thành công! Dưới đây là thông tin tài khoản của đơn hàng {order.ma_don_hang}. Vui lòng lưu lại và đổi mật khẩu ngay sau khi đăng nhập.
+					</div>
+				)}
+
+				{loading ? (
+					<div className="page-card" style={{ textAlign: 'center', padding: '48px' }}>
+						Đang tải thông tin tài khoản đã mua...
+					</div>
+				) : error || !order ? (
+					<div className="page-card" style={{ textAlign: 'center', padding: '48px' }}>
+						<h2 style={{ color: '#b91c1c', marginBottom: '12px' }}>{error || 'Không tìm thấy đơn hàng'}</h2>
+						<Link href="/lich-su-don-hang" className="btn-topcore-register" style={{ display: 'inline-block' }}>
+							Về lịch sử đơn hàng
+						</Link>
+					</div>
+				) : (
+					<div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+						{/* Tổng quan đơn hàng */}
+						<div className="page-card" style={{ borderTop: '4px solid var(--primary)' }}>
+							<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '18px' }}>
+								<div>
+									<h1 className="page-title" style={{ marginBottom: '4px' }}>
+										Chi tiết tài khoản đơn hàng {order.ma_don_hang}
+									</h1>
+									<div style={{ fontSize: '0.86rem', color: 'var(--text-light)' }}>
+										Thời gian mua: {order.ngay_tao ?? '—'} • Khách hàng: <strong>{order.khach_hang.ho_ten}</strong>
+									</div>
+								</div>
+								<span className="status-pill success">
+									{order.trang_thai === 'hoan_thanh' ? 'Hoàn thành' : order.trang_thai}
+								</span>
+							</div>
+
+							<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
+								<div style={{ padding: '12px 14px', borderRadius: '10px', background: '#fffaf5', border: '1px solid var(--border)' }}>
+									<div style={{ fontSize: '0.78rem', color: 'var(--text-light)' }}>Tổng thanh toán</div>
+									<div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--primary-dark)' }}>
+										{formatCurrencyVND(order.tien_phai_tra)}
+									</div>
+								</div>
+								<div style={{ padding: '12px 14px', borderRadius: '10px', background: '#fffaf5', border: '1px solid var(--border)' }}>
+									<div style={{ fontSize: '0.78rem', color: 'var(--text-light)' }}>Số lượng tài khoản</div>
+									<div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text)' }}>
+										{order.tai_khoan_da_mua.length} tài khoản
+									</div>
+								</div>
+								<div style={{ padding: '12px 14px', borderRadius: '10px', background: '#fffaf5', border: '1px solid var(--border)' }}>
+									<div style={{ fontSize: '0.78rem', color: 'var(--text-light)' }}>Phương thức</div>
+									<div style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text)' }}>
+										{order.phuong_thuc_thanh_toan === 'vi_noi_bo' ? 'Ví ShopAcc' : order.phuong_thuc_thanh_toan}
+									</div>
+								</div>
+							</div>
+						</div>
+
+						{/* Bảng thông tin tài khoản tách cột theo | */}
+						<div className="page-card" style={{ borderTop: '4px solid #10b981' }}>
+							<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
+								<div>
+									<h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text)', margin: '0 0 4px' }}>
+										Thông tin tài khoản đã nhận
+									</h2>
+									<div style={{ fontSize: '0.84rem', color: 'var(--text-light)' }}>
+										Mỗi trường thông tin đã được tách sẵn thành từng cột riêng để bạn dễ dàng sao chép.
+									</div>
+								</div>
+
+								{order.tai_khoan_da_mua.length > 0 && (
+									<button
+										type="button"
+										onClick={() =>
+											copyText(
+												order.tai_khoan_da_mua.map((a) => a.raw).join('\n'),
+												'copy-all',
+											)
+										}
+										style={{
+											padding: '9px 16px',
+											borderRadius: '10px',
+											border: 'none',
+											background: 'var(--gradient-primary)',
+											color: '#fff',
+											fontWeight: 700,
+											fontSize: '0.86rem',
+											cursor: 'pointer',
+										}}
+									>
+										{copiedKey === 'copy-all' ? 'Đã sao chép tất cả!' : 'Sao chép tất cả (định dạng gốc)'}
+									</button>
+								)}
+							</div>
+
+							<div className="data-table-wrap">
+								<table className="data-table">
+									<thead>
+										<tr>
+											<th>#</th>
+											<th>Tài khoản</th>
+											<th>Mật khẩu</th>
+											<th>Gmail</th>
+											<th>Mật khẩu Gmail</th>
+											<th>Khác</th>
+										</tr>
+									</thead>
+									<tbody>
+										{order.tai_khoan_da_mua.length === 0 ? (
+											<tr>
+												<td colSpan={6} style={{ textAlign: 'center', padding: '24px', color: 'var(--text-light)' }}>
+													Đơn hàng này chưa có tài khoản nào được bàn giao.
+												</td>
+											</tr>
+										) : (
+											order.tai_khoan_da_mua.map((acc, idx) => (
+												<tr key={acc.id_tai_khoan_game}>
+													<td><strong>{idx + 1}</strong></td>
+													<td>{renderCopyCell(acc.tai_khoan, `u-${idx}`)}</td>
+													<td>{renderCopyCell(acc.mat_khau, `p-${idx}`)}</td>
+													<td>{renderCopyCell(acc.gmail, `g-${idx}`)}</td>
+													<td>{renderCopyCell(acc.mat_khau_gmail, `gp-${idx}`)}</td>
+													<td>{renderCopyCell(acc.thong_tin_khac, `o-${idx}`)}</td>
+												</tr>
+											))
+										)}
+									</tbody>
+								</table>
+							</div>
+						</div>
+					</div>
+				)}
+			</div>
+		</UserLayout>
+	);
+}
