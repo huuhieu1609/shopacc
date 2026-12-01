@@ -1,0 +1,197 @@
+{
+  "brand": "TechShopee",
+  "nav": {
+    "products": "Sản phẩm",
+    "categories": "Danh mục",
+    "deals": "Khuyến mãi",
+    "cart": "Giỏ hàng"
+  },
+  "hero": {
+    "title": "Mua Sắm Điện Tử Giá Tốt",
+    "subtitle": "Khám phá hàng ngàn sản phẩm công nghệ chính hãng với giá ưu đãi",
+    "search": "Tìm kiếm sản phẩm...",
+    "flashSale": "Flash Sale",
+    "hotDeals": "Giảm Giá Sốc"
+  },
+  "products": {
+    "title": "Sản Phẩm Nổi Bật",
+    "subtitle": "Những sản phẩm điện tử được yêu thích nhất",
+    "addToCart": "Thêm vào giỏ",
+    "sold": "Đã bán",
+    "discount": "Giảm",
+    "items": {
+      "phone1": {
+        "name": "iPhone 15 Pro Max",
+        "price": "29990000",
+        "oldPrice": "34990000",
+        "rating": "4.9",
+        "sold": "2.5k"
+      },
+      "phone2": {
+        "name": "Samsung Galaxy S24 Ultra",
+        "price": "27990000",
+        "oldPrice": "32990000",
+        "rating": "4.8",
+        "sold": "1.8k"
+      },
+      "laptop1": {
+        "name": "MacBook Air M3 15 inch",
+        "price": "32990000",
+        "oldPrice": "36990000",
+        "rating": "4.9",
+        "sold": "1.2k"
+      },
+      "laptop2": {
+        "name": "Dell XPS 15 9530",
+        "price": "42990000",
+        "oldPrice": "49990000",
+        "rating": "4.7",
+        "sold": "856"
+      },
+      "tablet1": {
+        "name": "iPad Pro 12.9 M2",
+        "price": "28990000",
+        "oldPrice": "32990000",
+        "rating": "4.8",
+        "sold": "945"
+      },
+      "headphone1": {
+        "name": "Sony WH-1000XM5",
+        "price": "7990000",
+        "oldPrice": "9990000",
+        "rating": "4.9",
+        "sold": "3.2k"
+      }
+    }
+  },
+  "categories": {
+    "title": "Danh Mục Sản Phẩm",
+    "subtitle": "Khám phá các danh mục điện tử đa dạng",
+    "items": {
+      "smartphones": "Điện Thoại",
+      "laptops": "Laptop",
+      "tablets": "Máy Tính Bảng",
+      "headphones": "Tai Nghe",
+      "cameras": "Máy Ảnh",
+      "smartwatches": "Đồng Hồ Thông Minh",
+      "gaming": "Gaming",
+      "accessories": "Phụ Kiện"
+    },
+    "count": "{{count}}+ sản phẩm"
+  },
+  "reviews": {
+    "title": "Đánh Giá Từ Khách Hàng",
+    "subtitle": "Trải nghiệm thực tế từ người mua",
+    "verified": "Đã mua hàng",
+    "items": {
+      "review1": {
+        "name": "Nguyễn Văn An",
+        "text": "Sản phẩm chất lượng tuyệt vời, giao hàng nhanh chóng. Rất hài lòng với dịch vụ!",
+        "rating": "5"
+      },
+      "review2": {
+        "name": "Trần Thị Bình",
+        "text": "Giá cả hợp lý, đóng gói cẩn thận. Sẽ tiếp tục ủng hộ shop!",
+        "rating": "5"
+      },
+      "review3": {
+        "name": "Lê Hoàng Minh",
+        "text": "Laptop chạy mượt mà, thiết kế đẹp. Đáng đồng tiền bát gạo!",
+        "rating": "4.5"
+      }
+    }
+  },
+  "deals": {
+    "title": "Ưu Đãi Giới Hạn",
+    "subtitle": "Nhanh tay chớp lấy cơ hội giảm giá sốc!",
+    "grabNow": "Mua Ngay",
+    "items": {
+      "deal1": {
+        "title": "Tai Nghe Bluetooth"
+      },
+      "deal2": {
+        "title": "Đồng Hồ Thông Minh"
+      },
+      "deal3": {
+        "title": "Bàn Phím Gaming"
+      },
+      "deal4": {
+        "title": "Chuột Không Dây"
+      }
+    }
+  },
+  "features": {
+    "items": {
+      "shipping": {
+        "title": "Miễn Phí Vận Chuyển",
+        "description": "Giao hàng miễn phí cho đơn từ 500k"
+      },
+      "authentic": {
+        "title": "Hàng Chính Hãng 100%",
+        "description": "Cam kết sản phẩm chính hãng, bảo hành toàn quốc"
+      },
+      "return": {
+        "title": "Đổi Trả Dễ Dàng",
+        "description": "Đổi trả trong 7 ngày nếu có lỗi"
+      },
+      "warranty": {
+        "title": "Bảo Hành Tận Tâm",
+        "description": "Hỗ trợ bảo hành nhanh chóng, chu đáo"
+      }
+    }
+  },
+  "brands": {
+    "title": "Thương Hiệu Đối Tác",
+    "subtitle": "Hợp tác với các thương hiệu hàng đầu thế giới"
+  },
+  "newsletter": {
+    "title": "Đăng Ký Nhận Tin",
+    "subtitle": "Nhận thông tin về sản phẩm mới và ưu đãi đặc biệt",
+    "placeholder": "Nhập email của bạn...",
+    "subscribe": "Đăng Ký"
+  },
+  "footer": {
+    "about": "Về chúng tôi",
+    "contact": "Liên hệ",
+    "shipping": "Chính sách vận chuyển",
+    "returns": "Chính sách đổi trả",
+    "terms": "Điều khoản sử dụng",
+    "privacy": "Chính sách bảo mật",
+    "copyright": "© {{year}} TechShopee. Bản quyền thuộc về chúng tôi.",
+    "payment": "Phương thức thanh toán"
+  },
+  "auth": {
+    "email": "Email",
+    "emailPlaceholder": "Nhập email của bạn",
+    "password": "Mật khẩu",
+    "passwordPlaceholder": "Nhập mật khẩu",
+    "name": "Họ và tên",
+    "namePlaceholder": "Nhập họ và tên",
+    "confirmPassword": "Xác nhận mật khẩu",
+    "confirmPasswordPlaceholder": "Nhập lại mật khẩu",
+    "rememberMe": "Ghi nhớ đăng nhập",
+    "forgotPassword": "Quên mật khẩu?",
+    "orContinueWith": "Hoặc tiếp tục với",
+    "backToHome": "Quay về trang chủ",
+    "login": {
+      "title": "Đăng Nhập",
+      "subtitle": "Chào mừng trở lại! Đăng nhập để tiếp tục mua sắm",
+      "button": "Đăng Nhập",
+      "noAccount": "Chưa có tài khoản?",
+      "signUp": "Đăng ký ngay"
+    },
+    "register": {
+      "title": "Đăng Ký",
+      "subtitle": "Tạo tài khoản mới để bắt đầu mua sắm",
+      "button": "Đăng Ký",
+      "haveAccount": "Đã có tài khoản?",
+      "signIn": "Đăng nhập",
+      "agreeTerms": "Tôi đồng ý với Điều khoản sử dụng và Chính sách bảo mật",
+      "passwordMismatch": "Mật khẩu không khớp!"
+    }
+  },
+  "lang": {
+    "vi": "Tiếng Việt",
+    "en": "English"
+  }
+}

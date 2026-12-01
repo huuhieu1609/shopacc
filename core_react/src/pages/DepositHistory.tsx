@@ -1,0 +1,119 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { UserLayout } from '../components/core/UserLayout';
+import { formatCurrencyVND, useAuth } from '../context/AuthContext';
+import { apiRequest } from '../services/api';
+
+interface DepositRow {
+	id_nap_tien: number;
+	ma_giao_dich: string;
+	so_tien: number;
+	noi_dung_chuyen_khoan?: string;
+	trang_thai: string;
+	ngay_tao?: string;
+	phuong_thuc?: { ten_phuong_thuc?: string };
+}
+
+export default function DepositHistory(): JSX.Element {
+	const { isAuthenticated } = useAuth();
+	const [rows, setRows] = useState<DepositRow[]>([]);
+	const [loading, setLoading] = useState(true);
+
+	useEffect(() => {
+		if (!isAuthenticated) {
+			setLoading(false);
+			return;
+		}
+		let mounted = true;
+		apiRequest<DepositRow[]>('/nap-tien/cua-toi')
+			.then((res) => {
+				if (mounted && Array.isArray(res.data)) {
+					setRows(res.data);
+				}
+			})
+			.catch(() => {})
+			.finally(() => {
+				if (mounted) setLoading(false);
+			});
+
+		return () => {
+			mounted = false;
+		};
+	}, [isAuthenticated]);
+
+	return (
+		<UserLayout>
+			<div className="page-container">
+				<div className="page-card" style={{ borderTop: '4px solid var(--primary)' }}>
+					<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' }}>
+						<div>
+							<h1 className="page-title" style={{ marginBottom: '4px' }}>Lịch sử nạp tiền</h1>
+							<p className="page-subtitle" style={{ marginBottom: 0 }}>
+								Theo dõi các giao dịch nạp tiền MB Bank vào ví của bạn
+							</p>
+						</div>
+						<Link to="/nap-tien" className="btn-topcore-register">
+							Nạp tiền ngay
+						</Link>
+					</div>
+
+					{!isAuthenticated ? (
+						<div style={{ textAlign: 'center', padding: '32px' }}>
+							<p style={{ color: 'var(--text-light)', marginBottom: '14px' }}>
+								Vui lòng đăng nhập để xem lịch sử nạp tiền.
+							</p>
+							<Link to="/login" className="btn-topcore-register" style={{ display: 'inline-block' }}>
+								Đăng nhập
+							</Link>
+						</div>
+					) : loading ? (
+						<div style={{ textAlign: 'center', padding: '32px', color: 'var(--text-light)' }}>
+							Đang tải lịch sử nạp tiền...
+						</div>
+					) : rows.length === 0 ? (
+						<div style={{ textAlign: 'center', padding: '32px', color: 'var(--text-light)' }}>
+							Bạn chưa có giao dịch nạp tiền nào.
+						</div>
+					) : (
+						<div className="data-table-wrap">
+							<table className="data-table">
+								<thead>
+									<tr>
+										<th>Mã giao dịch</th>
+										<th>Phương thức</th>
+										<th>Nội dung CK</th>
+										<th>Số tiền</th>
+										<th>Trạng thái</th>
+										<th>Thời gian</th>
+									</tr>
+								</thead>
+								<tbody>
+									{rows.map((row) => (
+										<tr key={row.id_nap_tien}>
+											<td><strong>{row.ma_giao_dich}</strong></td>
+											<td>{row.phuong_thuc?.ten_phuong_thuc ?? 'MB Bank (VietQR)'}</td>
+											<td>{row.noi_dung_chuyen_khoan ?? '—'}</td>
+											<td style={{ fontWeight: 700, color: 'var(--success)' }}>
+												+{formatCurrencyVND(Number(row.so_tien ?? 0))}
+											</td>
+											<td>
+												<span className={`status-pill ${row.trang_thai === 'thanh_cong' ? 'success' : row.trang_thai === 'cho_xu_ly' ? 'warning' : 'danger'}`}>
+													{row.trang_thai === 'thanh_cong'
+														? 'Thành công'
+														: row.trang_thai === 'cho_xu_ly'
+															? 'Chờ xử lý'
+															: row.trang_thai}
+												</span>
+											</td>
+											<td>{row.ngay_tao ?? '—'}</td>
+										</tr>
+									))}
+								</tbody>
+							</table>
+						</div>
+					)}
+				</div>
+			</div>
+		</UserLayout>
+	);
+}
