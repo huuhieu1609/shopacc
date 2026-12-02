@@ -8,11 +8,8 @@ import { useSiteConfig } from '../context/SiteConfigContext';
 import {
 	CachedCategory,
 	CachedProduct,
-	HomeBundleData,
 	fetchHomeData,
 	getCachedHomeData,
-	getCachedTopNap,
-	primeHomeCache,
 } from '../services/homeCache';
 import {
 	ProductAccountCard,
@@ -44,39 +41,23 @@ const FALLBACK_ACTIVITIES = [
 	},
 ];
 
-interface HomeProps {
-	initialData?: HomeBundleData | null;
-}
-
-export default function Home({ initialData = null }: HomeProps): JSX.Element {
-	const { config: contextConfig } = useSiteConfig();
-	const config = initialData?.cau_hinh ?? contextConfig;
-	const initialCache = useMemo(() => initialData ?? getCachedHomeData(), [initialData]);
+export default function Home(): JSX.Element {
+	const { config } = useSiteConfig();
+	const initialCache = useMemo(() => getCachedHomeData(), []);
 	const [slideIdx, setSlideIdx] = useState(0);
-	const [categories, setCategories] = useState<CachedCategory[]>(() =>
-		(initialCache?.danh_muc ?? []).filter((c) => c.trang_thai === 'hoat_dong'),
+	const [categories, setCategories] = useState<CachedCategory[]>(() => initialCache?.danh_muc ?? []);
+	const [products, setProducts] = useState<CachedProduct[]>(() => initialCache?.san_pham ?? []);
+	const [topNapList, setTopNapList] = useState(() =>
+		initialCache?.top_nap?.length ? initialCache.top_nap : FALLBACK_TOP_NAP,
 	);
-	const [products, setProducts] = useState<CachedProduct[]>(() =>
-		(initialCache?.san_pham ?? []).filter((p) => p.trang_thai === 'dang_ban'),
-	);
-	const [topNapList, setTopNapList] = useState(() => {
-		if (initialCache?.top_nap?.length) return initialCache.top_nap;
-		const cachedTop = getCachedTopNap();
-		return cachedTop?.length ? cachedTop : FALLBACK_TOP_NAP;
-	});
 	const [activities, setActivities] = useState(() =>
 		initialCache?.realtime_activities?.length ? initialCache.realtime_activities : FALLBACK_ACTIVITIES,
 	);
 	const [loading, setLoading] = useState(() => !initialCache);
 
 	useEffect(() => {
-		if (initialData) {
-			primeHomeCache(initialData);
-			setLoading(false);
-			return;
-		}
-
 		let mounted = true;
+		// Chỉ gọi 1 API gộp duy nhất /trang-chu/du-lieu (tự động đồng bộ ngầm sau khi đã hiển thị ngay từ cache)
 		fetchHomeData()
 			.then((bundle) => {
 				if (!mounted || !bundle) return;
@@ -103,7 +84,7 @@ export default function Home({ initialData = null }: HomeProps): JSX.Element {
 		return () => {
 			mounted = false;
 		};
-	}, [initialData]);
+	}, []);
 
 	const bannerSlides = config.banners;
 	const safeIdx = slideIdx >= bannerSlides.length ? 0 : slideIdx;

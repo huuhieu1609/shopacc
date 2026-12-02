@@ -47,23 +47,10 @@ export interface HomeBundleData {
 }
 
 const HOME_CACHE_KEY = 'shopacc_home_bundle_v1';
-const TOP_NAP_CACHE_KEY = 'shopacc_top_nap_v1';
 const SITE_CONFIG_KEY = 'shopacc_site_config_v1';
 
 let inFlightPromise: Promise<HomeBundleData | null> | null = null;
 let lastFetchedAt = 0;
-
-export function getCachedTopNap(): { rank: number; name: string; amount: number }[] | null {
-	if (typeof window === 'undefined') return null;
-	try {
-		const raw = localStorage.getItem(TOP_NAP_CACHE_KEY);
-		if (!raw) return null;
-		const parsed = JSON.parse(raw);
-		return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
-	} catch {
-		return null;
-	}
-}
 
 export function getCachedHomeData(): HomeBundleData | null {
 	if (typeof window === 'undefined') return null;
@@ -82,27 +69,14 @@ export function getCachedHomeData(): HomeBundleData | null {
 
 export function saveCachedHomeData(data: HomeBundleData): void {
 	if (typeof window === 'undefined') return;
-	// Save lightweight top_nap & site_config first so they never fail even if product images exceed 5MB localStorage quota
 	try {
-		if (Array.isArray(data.top_nap) && data.top_nap.length > 0) {
-			localStorage.setItem(TOP_NAP_CACHE_KEY, JSON.stringify(data.top_nap));
-		}
+		localStorage.setItem(HOME_CACHE_KEY, JSON.stringify(data));
 		if (data.cau_hinh) {
 			localStorage.setItem(SITE_CONFIG_KEY, JSON.stringify(data.cau_hinh));
 		}
 	} catch {
-		// Ignore
+		// Ignore quota errors
 	}
-	try {
-		localStorage.setItem(HOME_CACHE_KEY, JSON.stringify(data));
-	} catch {
-		// Ignore quota errors on large image bundles
-	}
-}
-
-export function primeHomeCache(data: HomeBundleData): void {
-	lastFetchedAt = Date.now();
-	saveCachedHomeData(data);
 }
 
 export function clearHomeCache(): void {
