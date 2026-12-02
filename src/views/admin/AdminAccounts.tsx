@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { AdminLayout } from '../../components/admin/AdminLayout';
 import { apiRequest, apiUploadFile } from '../../services/api';
+import { clearHomeCache } from '../../services/homeCache';
 import { formatCurrencyVND } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 
@@ -247,6 +248,7 @@ export default function AdminAccounts(): JSX.Element {
 				setSuccessMsg(res.message);
 				toast.success(res.message);
 			}
+			clearHomeCache();
 			setModalOpen(false);
 			await fetchData();
 		} catch (err) {

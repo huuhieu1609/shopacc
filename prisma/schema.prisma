@@ -42,7 +42,7 @@ model HoSoNguoiDung {
   id_ho_so_nguoi_dung Int       @id @default(autoincrement())
   id_nguoi_dung       Int       @unique
   ho_ten              String?   @db.VarChar(150)
-  anh_dai_dien        String?   @db.VarChar(500)
+  anh_dai_dien        String?
   ngay_sinh           DateTime? @db.Date
   gioi_tinh           String?   @db.VarChar(20)
   dia_chi             String?
@@ -140,7 +140,7 @@ model TroChoi {
   ten_tro_choi  String    @db.VarChar(150)
   slug          String    @unique @db.VarChar(180)
   mo_ta         String?
-  anh_tro_choi  String?   @db.VarChar(500)
+  anh_tro_choi  String?
   trang_thai    String    @default("hoat_dong") @db.VarChar(30)
   ngay_tao      DateTime? @default(now())
   ngay_cap_nhat DateTime? @updatedAt
@@ -156,7 +156,7 @@ model DanhMuc {
   ten_danh_muc    String    @db.VarChar(150)
   slug            String    @unique @db.VarChar(180)
   mo_ta           String?
-  anh_danh_muc    String?   @db.VarChar(500)
+  anh_danh_muc    String?
   thu_tu          Int       @default(0)
   trang_thai      String    @default("hoat_dong") @db.VarChar(30)
   ngay_tao        DateTime? @default(now())
@@ -204,7 +204,7 @@ model SanPham {
 model AnhSanPham {
   id_anh_san_pham Int       @id @default(autoincrement())
   id_san_pham     Int
-  duong_dan_anh   String    @db.VarChar(500)
+  duong_dan_anh   String
   mo_ta_anh       String?   @db.VarChar(255)
   anh_dai_dien    Boolean   @default(false)
   thu_tu          Int       @default(0)
@@ -286,7 +286,7 @@ model TaiKhoanGame {
 model AnhTaiKhoanGame {
   id_anh_tai_khoan_game Int       @id @default(autoincrement())
   id_tai_khoan_game     Int
-  duong_dan_anh         String    @db.VarChar(500)
+  duong_dan_anh         String
   mo_ta_anh             String?   @db.VarChar(255)
   thu_tu                Int       @default(0)
   ngay_tao              DateTime? @default(now())
@@ -522,7 +522,7 @@ model TaiKhoanNganHang {
   ten_chu_tai_khoan      String    @db.VarChar(150)
   so_tai_khoan           String    @db.VarChar(100)
   chi_nhanh              String?   @db.VarChar(150)
-  ma_qr                  String?   @db.VarChar(500)
+  ma_qr                  String?
   trang_thai             Boolean   @default(true)
   ngay_tao               DateTime? @default(now())
 

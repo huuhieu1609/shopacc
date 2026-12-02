@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { AdminLayout } from '../../components/admin/AdminLayout';
 import { apiRequest, apiUploadFile } from '../../services/api';
+import { clearHomeCache } from '../../services/homeCache';
 import { formatCurrencyVND } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 
@@ -147,6 +148,7 @@ export default function AdminProducts(): JSX.Element {
 					trang_thai: nextStatus,
 				}),
 			});
+			clearHomeCache();
 			setProducts((prev) =>
 				prev.map((item) =>
 					item.id_san_pham === row.id_san_pham ? { ...item, trang_thai: nextStatus } : item,
@@ -195,6 +197,7 @@ export default function AdminProducts(): JSX.Element {
 				toast.success('Thêm sản phẩm mới thành công');
 			}
 
+			clearHomeCache();
 			setModalOpen(false);
 			await fetchData();
 		} catch (err) {
@@ -213,6 +216,7 @@ export default function AdminProducts(): JSX.Element {
 				method: 'POST',
 				body: JSON.stringify({ id_san_pham: row.id_san_pham }),
 			});
+			clearHomeCache();
 			toast.success('Đã xóa sản phẩm thành công');
 			await fetchData();
 		} catch (err) {
@@ -492,35 +496,55 @@ export default function AdminProducts(): JSX.Element {
 							</div>
 
 							{/* Hình ảnh sản phẩm: Xem trước + URL + Chọn file ảnh */}
-							<div>
-								<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+							<div style={{ background: '#fffaf5', border: '1px solid var(--border)', borderRadius: '12px', padding: '14px' }}>
+								<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px', flexWrap: 'wrap' }}>
 									<label style={{ fontWeight: 700, fontSize: '0.84rem' }}>
 										Hình ảnh đại diện sản phẩm
 									</label>
-									<label
-										style={{
-											padding: '5px 12px',
-											borderRadius: '8px',
-											border: '1px solid var(--primary)',
-											background: '#fff4e6',
-											color: 'var(--primary-dark)',
-											fontWeight: 700,
-											fontSize: '0.8rem',
-											cursor: uploadingImg ? 'not-allowed' : 'pointer',
-										}}
-									>
-										{uploadingImg ? 'Đang tải ảnh...' : 'Chọn file ảnh'}
-										<input
-											type="file"
-											accept="image/*"
-											disabled={uploadingImg}
-											onChange={(e) => {
-												handleUploadProductImg(e.target.files?.[0]);
-												e.target.value = '';
+									<div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+										{duongDanAnh && (
+											<button
+												type="button"
+												onClick={() => setDuongDanAnh('')}
+												style={{
+													padding: '5px 10px',
+													borderRadius: '8px',
+													border: '1px solid #fecaca',
+													background: '#fef2f2',
+													color: '#b91c1c',
+													fontWeight: 700,
+													fontSize: '0.78rem',
+													cursor: 'pointer',
+												}}
+											>
+												Xóa ảnh
+											</button>
+										)}
+										<label
+											style={{
+												padding: '5px 12px',
+												borderRadius: '8px',
+												border: '1px solid var(--primary)',
+												background: '#fff4e6',
+												color: 'var(--primary-dark)',
+												fontWeight: 700,
+												fontSize: '0.8rem',
+												cursor: uploadingImg ? 'not-allowed' : 'pointer',
 											}}
-											style={{ display: 'none' }}
-										/>
-									</label>
+										>
+											{uploadingImg ? 'Đang tải ảnh...' : 'Chọn file ảnh'}
+											<input
+												type="file"
+												accept="image/*"
+												disabled={uploadingImg}
+												onChange={(e) => {
+													handleUploadProductImg(e.target.files?.[0]);
+													e.target.value = '';
+												}}
+												style={{ display: 'none' }}
+											/>
+										</label>
+									</div>
 								</div>
 
 								<div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
@@ -531,13 +555,19 @@ export default function AdminProducts(): JSX.Element {
 											style={{ width: '90px', height: '60px', objectFit: 'cover', borderRadius: '8px', border: '1px solid var(--border)', flexShrink: 0 }}
 										/>
 									)}
-									<input
-										type="text"
-										placeholder="Dán link URL ảnh hoặc bấm Chọn file ảnh..."
-										value={duongDanAnh}
-										onChange={(e) => setDuongDanAnh(e.target.value)}
-										style={{ flex: 1, padding: '9px 12px', borderRadius: '8px', border: '1.5px solid var(--border)', boxSizing: 'border-box' }}
-									/>
+									{duongDanAnh.startsWith('data:image/') ? (
+										<div style={{ flex: 1, padding: '9px 12px', borderRadius: '8px', border: '1.5px solid #10b981', background: '#ecfdf5', color: '#065f46', fontSize: '0.84rem', fontWeight: 700 }}>
+											✓ Đã chọn file ảnh từ máy tính (bấm &ldquo;Chọn file ảnh&rdquo; để đổi hoặc &ldquo;Xóa ảnh&rdquo; để nhập link URL)
+										</div>
+									) : (
+										<input
+											type="text"
+											placeholder="Dán link URL ảnh hoặc bấm Chọn file ảnh..."
+											value={duongDanAnh}
+											onChange={(e) => setDuongDanAnh(e.target.value)}
+											style={{ flex: 1, padding: '9px 12px', borderRadius: '8px', border: '1.5px solid var(--border)', boxSizing: 'border-box' }}
+										/>
+									)}
 								</div>
 							</div>
 

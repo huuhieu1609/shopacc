@@ -2,8 +2,12 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import { AdminLayout } from '../../components/admin/AdminLayout';
-import { apiRequest } from '../../services/api';
+import { apiRequest, apiUploadFile } from '../../services/api';
+import { clearHomeCache } from '../../services/homeCache';
 import { useToast } from '../../context/ToastContext';
+
+const FALLBACK_CAT_IMG =
+	'https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=200&q=80';
 
 interface DanhMucItem {
 	id_danh_muc: number;
@@ -11,6 +15,7 @@ interface DanhMucItem {
 	ten_danh_muc: string;
 	slug: string;
 	mo_ta?: string;
+	anh_danh_muc?: string;
 	thu_tu: number;
 	trang_thai: string;
 	danh_muc_cha?: { id_danh_muc: number; ten_danh_muc: string } | null;
@@ -27,6 +32,8 @@ export default function AdminCategories(): JSX.Element {
 	const [tenDanhMuc, setTenDanhMuc] = useState('');
 	const [slug, setSlug] = useState('');
 	const [idDanhMucCha, setIdDanhMucCha] = useState<string>('');
+	const [anhDanhMuc, setAnhDanhMuc] = useState('');
+	const [uploadingImg, setUploadingImg] = useState(false);
 	const [thuTu, setThuTu] = useState<number>(0);
 	const [moTa, setMoTa] = useState('');
 	const [trangThai, setTrangThai] = useState<'hoat_dong' | 'tam_tat'>('hoat_dong');
@@ -55,6 +62,7 @@ export default function AdminCategories(): JSX.Element {
 		setTenDanhMuc('');
 		setSlug('');
 		setIdDanhMucCha('');
+		setAnhDanhMuc('');
 		setThuTu(0);
 		setMoTa('');
 		setTrangThai('hoat_dong');
@@ -67,11 +75,31 @@ export default function AdminCategories(): JSX.Element {
 		setTenDanhMuc(row.ten_danh_muc);
 		setSlug(row.slug);
 		setIdDanhMucCha(row.id_danh_muc_cha ? String(row.id_danh_muc_cha) : '');
+		setAnhDanhMuc(row.anh_danh_muc ?? '');
 		setThuTu(Number(row.thu_tu ?? 0));
 		setMoTa(row.mo_ta ?? '');
 		setTrangThai(row.trang_thai === 'hoat_dong' ? 'hoat_dong' : 'tam_tat');
 		setError('');
 		setModalOpen(true);
+	};
+
+	const handleUploadCategoryImg = async (file: File | undefined) => {
+		if (!file) return;
+		setUploadingImg(true);
+		setError('');
+		try {
+			const res = await apiUploadFile('/upload-anh', file);
+			if (res.data?.url) {
+				setAnhDanhMuc(res.data.url);
+				toast.success('Đã tải ảnh danh mục lên thành công');
+			}
+		} catch (err) {
+			const msg = err instanceof Error ? err.message : 'Tải ảnh lên thất bại';
+			setError(msg);
+			toast.error(msg);
+		} finally {
+			setUploadingImg(false);
+		}
 	};
 
 	const handleToggleStatus = async (row: DanhMucItem) => {
@@ -84,6 +112,7 @@ export default function AdminCategories(): JSX.Element {
 					trang_thai: next,
 				}),
 			});
+			clearHomeCache();
 			setCategories((prev) =>
 				prev.map((c) => (c.id_danh_muc === row.id_danh_muc ? { ...c, trang_thai: next } : c)),
 			);
@@ -104,6 +133,7 @@ export default function AdminCategories(): JSX.Element {
 				ten_danh_muc: tenDanhMuc.trim(),
 				slug: slug.trim() || undefined,
 				id_danh_muc_cha: idDanhMucCha ? Number(idDanhMucCha) : null,
+				anh_danh_muc: anhDanhMuc.trim() || null,
 				thu_tu: thuTu,
 				mo_ta: moTa,
 				trang_thai: trangThai,
@@ -123,6 +153,7 @@ export default function AdminCategories(): JSX.Element {
 				toast.success('Thêm danh mục mới thành công');
 			}
 
+			clearHomeCache();
 			setModalOpen(false);
 			await fetchCategories();
 		} catch (err) {
@@ -141,6 +172,7 @@ export default function AdminCategories(): JSX.Element {
 				method: 'POST',
 				body: JSON.stringify({ id_danh_muc: row.id_danh_muc }),
 			});
+			clearHomeCache();
 			toast.success(`Đã xóa danh mục "${row.ten_danh_muc}"`);
 			await fetchCategories();
 		} catch (err) {
@@ -164,6 +196,8 @@ export default function AdminCategories(): JSX.Element {
 		const q = search.toLowerCase();
 		return c.ten_danh_muc.toLowerCase().includes(q) || c.slug.toLowerCase().includes(q);
 	});
+
+	const isUploadedDataUrl = anhDanhMuc.startsWith('data:image/');
 
 	return (
 		<AdminLayout title="Quản lý Danh mục">
@@ -210,6 +244,7 @@ export default function AdminCategories(): JSX.Element {
 							<thead>
 								<tr>
 									<th>ID</th>
+									<th>Hình ảnh</th>
 									<th>Tên danh mục</th>
 									<th>Danh mục cha</th>
 									<th>Slug</th>
@@ -221,9 +256,27 @@ export default function AdminCategories(): JSX.Element {
 							<tbody>
 								{visibleRows.map((row) => {
 									const isActive = row.trang_thai === 'hoat_dong';
+									const thumb =
+										row.anh_danh_muc && !row.anh_danh_muc.includes('cdn.shopacc.vn')
+											? row.anh_danh_muc
+											: FALLBACK_CAT_IMG;
 									return (
 										<tr key={row.id_danh_muc}>
 											<td><strong>#{row.id_danh_muc}</strong></td>
+											<td>
+												<img
+													src={thumb}
+													alt={row.ten_danh_muc}
+													style={{
+														width: '64px',
+														height: '42px',
+														objectFit: 'cover',
+														borderRadius: '6px',
+														border: '1px solid var(--border)',
+														display: 'block',
+													}}
+												/>
+											</td>
 											<td style={{ fontWeight: 700 }}>{row.ten_danh_muc}</td>
 											<td>{getParentName(row)}</td>
 											<td>{row.slug}</td>
@@ -274,7 +327,7 @@ export default function AdminCategories(): JSX.Element {
 			{/* Modal Thêm / Sửa Danh mục */}
 			{modalOpen && (
 				<div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: '20px' }}>
-					<div style={{ background: '#fff', borderRadius: '16px', width: '100%', maxWidth: '520px', padding: '24px' }}>
+					<div style={{ background: '#fff', borderRadius: '16px', width: '100%', maxWidth: '540px', maxHeight: '90vh', overflowY: 'auto', padding: '24px' }}>
 						<h2 style={{ fontSize: '1.2rem', fontWeight: 800, marginBottom: '16px' }}>
 							{editingRow ? `Cập nhật danh mục #${editingRow.id_danh_muc}` : 'Thêm danh mục mới'}
 						</h2>
@@ -291,6 +344,82 @@ export default function AdminCategories(): JSX.Element {
 									onChange={(e) => setTenDanhMuc(e.target.value)}
 									style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1.5px solid var(--border)', boxSizing: 'border-box' }}
 								/>
+							</div>
+
+							{/* Hình ảnh danh mục */}
+							<div style={{ background: '#fffaf5', border: '1px solid var(--border)', borderRadius: '12px', padding: '14px' }}>
+								<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px', flexWrap: 'wrap' }}>
+									<label style={{ fontWeight: 700, fontSize: '0.84rem' }}>
+										Ảnh đại diện danh mục
+									</label>
+									<div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+										{anhDanhMuc && (
+											<button
+												type="button"
+												onClick={() => setAnhDanhMuc('')}
+												style={{
+													padding: '5px 10px',
+													borderRadius: '8px',
+													border: '1px solid #fecaca',
+													background: '#fef2f2',
+													color: '#b91c1c',
+													fontWeight: 700,
+													fontSize: '0.78rem',
+													cursor: 'pointer',
+												}}
+											>
+												Xóa ảnh
+											</button>
+										)}
+										<label
+											style={{
+												padding: '5px 12px',
+												borderRadius: '8px',
+												border: '1px solid var(--primary)',
+												background: '#fff4e6',
+												color: 'var(--primary-dark)',
+												fontWeight: 700,
+												fontSize: '0.8rem',
+												cursor: uploadingImg ? 'not-allowed' : 'pointer',
+											}}
+										>
+											{uploadingImg ? 'Đang tải ảnh...' : 'Chọn file ảnh'}
+											<input
+												type="file"
+												accept="image/*"
+												disabled={uploadingImg}
+												onChange={(e) => {
+													handleUploadCategoryImg(e.target.files?.[0]);
+													e.target.value = '';
+												}}
+												style={{ display: 'none' }}
+											/>
+										</label>
+									</div>
+								</div>
+
+								<div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+									{anhDanhMuc && (
+										<img
+											src={anhDanhMuc.includes('cdn.shopacc.vn') ? FALLBACK_CAT_IMG : anhDanhMuc}
+											alt="Preview"
+											style={{ width: '90px', height: '60px', objectFit: 'cover', borderRadius: '8px', border: '1px solid var(--border)', flexShrink: 0 }}
+										/>
+									)}
+									{isUploadedDataUrl ? (
+										<div style={{ flex: 1, padding: '9px 12px', borderRadius: '8px', border: '1.5px solid #10b981', background: '#ecfdf5', color: '#065f46', fontSize: '0.84rem', fontWeight: 700 }}>
+											✓ Đã chọn file ảnh từ máy tính (bấm &ldquo;Chọn file ảnh&rdquo; để đổi hoặc &ldquo;Xóa ảnh&rdquo; để nhập link URL)
+										</div>
+									) : (
+										<input
+											type="text"
+											placeholder="Dán link URL ảnh hoặc bấm Chọn file ảnh..."
+											value={anhDanhMuc}
+											onChange={(e) => setAnhDanhMuc(e.target.value)}
+											style={{ flex: 1, padding: '9px 12px', borderRadius: '8px', border: '1.5px solid var(--border)', boxSizing: 'border-box' }}
+										/>
+									)}
+								</div>
 							</div>
 
 							<div>
@@ -374,8 +503,8 @@ export default function AdminCategories(): JSX.Element {
 								</button>
 								<button
 									type="submit"
-									disabled={saving}
-									style={{ padding: '9px 18px', borderRadius: '8px', border: 'none', background: 'var(--gradient-primary)', color: '#fff', fontWeight: 700, cursor: 'pointer' }}
+									disabled={saving || uploadingImg}
+									style={{ padding: '9px 18px', borderRadius: '8px', border: 'none', background: 'var(--gradient-primary)', color: '#fff', fontWeight: 700, cursor: saving || uploadingImg ? 'not-allowed' : 'pointer' }}
 								>
 									{saving ? 'Đang lưu...' : 'Lưu lại'}
 								</button>
