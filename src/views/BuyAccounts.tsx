@@ -53,10 +53,7 @@ export default function BuyAccounts(): JSX.Element {
 			}
 			if (selectedCat !== 'all') {
 				const catIdNum = Number(selectedCat);
-				const childIds = categories
-					.filter((c) => c.id_danh_muc_cha === catIdNum)
-					.map((c) => c.id_danh_muc);
-				if (p.id_danh_muc !== catIdNum && !childIds.includes(p.id_danh_muc)) {
+				if (Number(p.id_danh_muc) !== catIdNum) {
 					return false;
 				}
 			}

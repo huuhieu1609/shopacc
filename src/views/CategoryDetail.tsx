@@ -62,12 +62,7 @@ export default function CategoryDetail(): JSX.Element {
 		let list = products;
 
 		if (category) {
-			const childIds = categories
-				.filter((c) => c.id_danh_muc_cha === category.id_danh_muc)
-				.map((c) => c.id_danh_muc);
-			list = list.filter(
-				(p) => p.id_danh_muc === category.id_danh_muc || childIds.includes(p.id_danh_muc),
-			);
+			list = list.filter((p) => Number(p.id_danh_muc) === Number(category.id_danh_muc));
 		} else if (id) {
 			list = list.filter((p) => String(p.id_danh_muc) === id);
 		}

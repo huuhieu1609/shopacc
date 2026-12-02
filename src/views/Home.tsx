@@ -90,26 +90,40 @@ export default function Home(): JSX.Element {
 	const safeIdx = slideIdx >= bannerSlides.length ? 0 : slideIdx;
 	const currentSlide = bannerSlides[safeIdx];
 
-	// Gom nhóm danh mục theo cấu trúc cha - con (nếu có danh mục con thì cha là tiêu đề section, con là các card 4 cột)
+	// Gom nhóm danh mục theo cấu trúc cha - con (nếu cha không chứa SP riêng thì cha làm tiêu đề nhóm, nếu cha có SP riêng thì hiển thị luôn card của cha)
 	const categorySections = useMemo(() => {
 		const sections: { title: string; items: CachedCategory[] }[] = [];
 		const usedIds = new Set<number>();
+
+		const collectDescendants = (parentId: number): CachedCategory[] => {
+			const direct = categories.filter(
+				(c) => c.id_danh_muc_cha === parentId && !usedIds.has(c.id_danh_muc),
+			);
+			const result: CachedCategory[] = [];
+			for (const ch of direct) {
+				usedIds.add(ch.id_danh_muc);
+				result.push(ch);
+				result.push(...collectDescendants(ch.id_danh_muc));
+			}
+			return result;
+		};
 
 		const roots = categories.filter((c) => !c.id_danh_muc_cha);
 		const standaloneRoots: CachedCategory[] = [];
 
 		roots.forEach((root) => {
-			const children = categories.filter((c) => c.id_danh_muc_cha === root.id_danh_muc);
-			if (children.length > 0) {
+			usedIds.add(root.id_danh_muc);
+			const descendants = collectDescendants(root.id_danh_muc);
+			if (descendants.length > 0) {
+				const rootHasOwnProducts = products.some(
+					(p) => Number(p.id_danh_muc) === Number(root.id_danh_muc),
+				);
 				sections.push({
 					title: root.ten_danh_muc,
-					items: children,
+					items: rootHasOwnProducts ? [root, ...descendants] : descendants,
 				});
-				usedIds.add(root.id_danh_muc);
-				children.forEach((ch) => usedIds.add(ch.id_danh_muc));
 			} else {
 				standaloneRoots.push(root);
-				usedIds.add(root.id_danh_muc);
 			}
 		});
 
@@ -123,14 +137,11 @@ export default function Home(): JSX.Element {
 		}
 
 		return sections;
-	}, [categories]);
+	}, [categories, products]);
 
 	const getCategoryStats = (cat: CachedCategory) => {
-		const childIds = categories
-			.filter((c) => c.id_danh_muc_cha === cat.id_danh_muc)
-			.map((c) => c.id_danh_muc);
 		const matchingProds = products.filter(
-			(p) => p.id_danh_muc === cat.id_danh_muc || childIds.includes(p.id_danh_muc),
+			(p) => Number(p.id_danh_muc) === Number(cat.id_danh_muc),
 		);
 		const totalNicks = matchingProds.reduce((sum, p) => sum + getProductStockCount(p), 0);
 		const rawThumb = cat.anh_danh_muc;
