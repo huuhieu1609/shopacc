@@ -1,8 +1,20 @@
+import crypto from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import { formatUser, requireAuth } from '@/lib/auth';
 import { forgetCache, HOME_CACHE_KEY } from '@/lib/cache';
 import { safeDecrypt } from '@/lib/crypto';
 import { formatCodeTimestamp, jsonError, jsonOk, parseJsonBody, toInt, toNumber } from '@/lib/helpers';
+
+function shuffleIdsCrypto(ids: number[]): number[] {
+  const arr = [...ids];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(i + 1);
+    const tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
+  }
+  return arr;
+}
 
 export async function handleMuaNgay(req: Request) {
   const auth = await requireAuth(req);
@@ -47,17 +59,39 @@ export async function handleMuaNgay(req: Request) {
         throw new Error('Số dư ví không đủ để thanh toán. Vui lòng nạp thêm tiền!');
       }
 
-      const availableAccounts = await tx.taiKhoanGame.findMany({
+      const candidateRows = await tx.taiKhoanGame.findMany({
         where: {
           id_san_pham: sanPham.id_san_pham,
           trang_thai: 'trong_kho',
         },
-        orderBy: { id_tai_khoan_game: 'asc' },
-        take: qty,
+        select: { id_tai_khoan_game: true },
       });
 
-      if (availableAccounts.length < qty) {
-        throw new Error(`Số lượng tài khoản trong kho hiện chỉ còn ${availableAccounts.length} acc.`);
+      if (candidateRows.length < qty) {
+        throw new Error(`Số lượng tài khoản trong kho hiện chỉ còn ${candidateRows.length} acc.`);
+      }
+
+      // Trộn ngẫu nhiên danh sách acc trong kho bằng CSPRNG (crypto.randomInt)
+      // để khách mua nhận acc hoàn toàn ngẫu nhiên thay vì lấy tuần tự từ trên xuống
+      const shuffledIds = shuffleIdsCrypto(candidateRows.map((r) => r.id_tai_khoan_game));
+      const pickedIds: number[] = [];
+
+      for (const accId of shuffledIds) {
+        if (pickedIds.length >= qty) break;
+        const claimed = await tx.taiKhoanGame.updateMany({
+          where: {
+            id_tai_khoan_game: accId,
+            trang_thai: 'trong_kho',
+          },
+          data: { trang_thai: 'da_ban' },
+        });
+        if (claimed.count === 1) {
+          pickedIds.push(accId);
+        }
+      }
+
+      if (pickedIds.length < qty) {
+        throw new Error(`Số lượng tài khoản trong kho hiện chỉ còn ${pickedIds.length} acc.`);
       }
 
       const now = new Date();
@@ -120,16 +154,11 @@ export async function handleMuaNgay(req: Request) {
         },
       });
 
-      for (const acc of availableAccounts) {
-        await tx.taiKhoanGame.update({
-          where: { id_tai_khoan_game: acc.id_tai_khoan_game },
-          data: { trang_thai: 'da_ban' },
-        });
-
+      for (const accId of pickedIds) {
         const tkdh = await tx.taiKhoanDonHang.create({
           data: {
             id_chi_tiet_don_hang: chiTiet.id_chi_tiet_don_hang,
-            id_tai_khoan_game: acc.id_tai_khoan_game,
+            id_tai_khoan_game: accId,
             gia_ban: giaBan,
             ngay_tao: now,
           },
@@ -139,7 +168,7 @@ export async function handleMuaNgay(req: Request) {
           data: {
             id_giao_hang: giaoHang.id_giao_hang,
             id_tai_khoan_don_hang: tkdh.id_tai_khoan_don_hang,
-            noi_dung_giao: `Đã giao tài khoản #${acc.id_tai_khoan_game}`,
+            noi_dung_giao: `Đã giao ngẫu nhiên tài khoản #${accId}`,
             ngay_tao: now,
           },
         });
