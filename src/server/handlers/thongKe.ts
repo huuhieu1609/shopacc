@@ -120,10 +120,10 @@ export async function handleTongQuan(req: Request) {
   );
 }
 
-export async function handleDuLieuTrangChu() {
-  const cached = getCache<unknown>(HOME_CACHE_KEY);
+export async function getHomeBundlePayload() {
+  const cached = getCache<Record<string, unknown>>(HOME_CACHE_KEY);
   if (cached) {
-    return jsonOk(cached, 'Thành công');
+    return cached;
   }
 
   const [cauHinh, troChoi, danhMuc, sanPhamRaw, topNapGrouped, recentOrders, recentDeposits] =
@@ -161,7 +161,7 @@ export async function handleDuLieuTrangChu() {
           so_luong_ton: true,
           trang_thai: true,
           tro_choi: { select: { id_tro_choi: true, ten_tro_choi: true, slug: true } },
-          danh_muc: { select: { id_danh_muc: true, ten_danh_muc: true, anh_danh_muc: true } },
+          danh_muc: { select: { id_danh_muc: true, ten_danh_muc: true } },
           anh_san_pham: {
             select: {
               id_anh_san_pham: true,
@@ -281,8 +281,13 @@ export async function handleDuLieuTrangChu() {
     san_pham: sanPhamRaw,
     top_nap: topNap,
     realtime_activities: activities,
-  });
+  }) as Record<string, unknown>;
 
   setCache(HOME_CACHE_KEY, payload, 60);
+  return payload;
+}
+
+export async function handleDuLieuTrangChu() {
+  const payload = await getHomeBundlePayload();
   return jsonOk(payload, 'Thành công');
 }
