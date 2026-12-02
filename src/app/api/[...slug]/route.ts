@@ -4,7 +4,13 @@ import { jsonError, jsonOk } from '@/lib/helpers';
 import { handleDangKy, handleDangNhap, handleDangXuat, handleThongTin } from '@/server/handlers/auth';
 import { handleCapNhatCauHinh, handleGetCauHinh, handleUploadAnh } from '@/server/handlers/cauHinh';
 import { handleDuLieuTrangChu, handleTongQuan } from '@/server/handlers/thongKe';
-import { handleSePayKiemTra, handleSePayThongTin, handleSePayWebhook } from '@/server/handlers/sepay';
+import {
+  handleCapNhatSePayCauHinh,
+  handleGetSePayCauHinh,
+  handleSePayKiemTra,
+  handleSePayThongTin,
+  handleSePayWebhook,
+} from '@/server/handlers/sepay';
 import { handleChiTietDonHangCuaToi, handleDonHangCuaToi, handleMuaNgay } from '@/server/handlers/donHang';
 import {
   handleNapTienCuaToi,
@@ -59,6 +65,8 @@ async function routeApi(req: NextRequest, context: { params: Promise<{ slug: str
 
     // SePay auto deposit
     if (path === 'sepay/thong-tin' && method === 'GET') return await handleSePayThongTin();
+    if (path === 'sepay/cau-hinh' && method === 'GET') return await handleGetSePayCauHinh(req);
+    if (path === 'sepay/cau-hinh' && method === 'POST') return await handleCapNhatSePayCauHinh(req);
     if (path === 'sepay/kiem-tra' && method === 'POST') return await handleSePayKiemTra(req);
     if (path === 'sepay/webhook' && method === 'POST') return await handleSePayWebhook(req);
 

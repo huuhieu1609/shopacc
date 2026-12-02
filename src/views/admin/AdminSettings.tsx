@@ -15,6 +15,11 @@ export default function AdminSettings(): JSX.Element {
 	const [noticeTitle, setNoticeTitle] = useState(config.notice_title ?? 'THÔNG BÁO QUAN TRỌNG');
 	const [noticeContent, setNoticeContent] = useState(config.notice_content ?? '');
 	const [banners, setBanners] = useState<BannerSlide[]>(config.banners);
+	const [sepayBankName, setSepayBankName] = useState('MBBank');
+	const [sepayBankAccount, setSepayBankAccount] = useState('0342211914');
+	const [sepayAccountName, setSepayAccountName] = useState('SHOPACC MBBANK');
+	const [sepayApiToken, setSepayApiToken] = useState('');
+	const [sepayMaskedToken, setSepayMaskedToken] = useState('');
 	const [saving, setSaving] = useState(false);
 	const [uploadingIdx, setUploadingIdx] = useState<number | null>(null);
 	const [error, setError] = useState('');
@@ -30,6 +35,24 @@ export default function AdminSettings(): JSX.Element {
 		setNoticeContent(config.notice_content ?? '');
 		setBanners(config.banners);
 	}, [config]);
+
+	useEffect(() => {
+		apiRequest<{
+			bank_name: string;
+			bank_account: string;
+			account_name: string;
+			masked_token: string;
+		}>('/sepay/cau-hinh')
+			.then((res) => {
+				if (res.data) {
+					setSepayBankName(res.data.bank_name || 'MBBank');
+					setSepayBankAccount(res.data.bank_account || '0342211914');
+					setSepayAccountName(res.data.account_name || 'SHOPACC MBBANK');
+					setSepayMaskedToken(res.data.masked_token || '');
+				}
+			})
+			.catch(() => {});
+	}, []);
 
 	const handleBannerChange = (idx: number, field: keyof BannerSlide, value: string) => {
 		setBanners((prev) => prev.map((b, i) => (i === idx ? { ...b, [field]: value } : b)));
@@ -90,14 +113,29 @@ export default function AdminSettings(): JSX.Element {
 		};
 
 		try {
-			const res = await apiRequest<SiteConfig>('/cau-hinh/cap-nhat', {
-				method: 'POST',
-				body: JSON.stringify(payload),
-			});
+			const [res, sepayRes] = await Promise.all([
+				apiRequest<SiteConfig>('/cau-hinh/cap-nhat', {
+					method: 'POST',
+					body: JSON.stringify(payload),
+				}),
+				apiRequest<{ masked_token: string }>('/sepay/cau-hinh', {
+					method: 'POST',
+					body: JSON.stringify({
+						bank_name: sepayBankName.trim() || 'MBBank',
+						bank_account: sepayBankAccount.trim() || '0342211914',
+						account_name: sepayAccountName.trim() || 'SHOPACC MBBANK',
+						...(sepayApiToken.trim() ? { api_token: sepayApiToken.trim() } : {}),
+					}),
+				}),
+			]);
 			if (res.data) {
 				setConfigLocal(res.data);
 			}
-			const msg = 'Đã lưu cấu hình website thành công! Tên TopCore và Banner trang chủ đã được cập nhật.';
+			if (sepayRes.data?.masked_token !== undefined) {
+				setSepayMaskedToken(sepayRes.data.masked_token);
+				setSepayApiToken('');
+			}
+			const msg = 'Đã lưu cấu hình website, Banner và cổng SePay thành công!';
 			setSuccessMsg(msg);
 			toast.success(msg, 'Lưu cấu hình thành công');
 		} catch (err) {
@@ -386,6 +424,75 @@ export default function AdminSettings(): JSX.Element {
 								</div>
 							</div>
 						))}
+					</div>
+				</div>
+
+				{/* 4. Cấu hình cổng thanh toán tự động SePay */}
+				<div
+					style={{
+						background: '#ffffff',
+						borderRadius: '16px',
+						border: '1px solid var(--border)',
+						padding: '22px 24px',
+						boxShadow: '0 6px 20px rgba(0,0,0,0.03)',
+					}}
+				>
+					<h2 style={{ fontSize: '1.08rem', fontWeight: 800, color: 'var(--text)', margin: '0 0 6px' }}>
+						Cấu hình Cổng nạp tự động SePay (MB Bank)
+					</h2>
+					<p style={{ fontSize: '0.84rem', color: 'var(--text-light)', margin: '0 0 16px' }}>
+						Lưu trực tiếp vào Database để tự động kiểm tra giao dịch trên Vercel mà không cần chỉnh lại biến môi trường.
+					</p>
+
+					<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
+						<div>
+							<label style={{ display: 'block', fontWeight: 700, fontSize: '0.84rem', marginBottom: '6px' }}>
+								Mã ngân hàng (SePay QR)
+							</label>
+							<input
+								type="text"
+								value={sepayBankName}
+								onChange={(e) => setSepayBankName(e.target.value)}
+								placeholder="MBBank"
+								style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1.5px solid var(--border)', boxSizing: 'border-box' }}
+							/>
+						</div>
+						<div>
+							<label style={{ display: 'block', fontWeight: 700, fontSize: '0.84rem', marginBottom: '6px' }}>
+								Số tài khoản nhận tiền
+							</label>
+							<input
+								type="text"
+								value={sepayBankAccount}
+								onChange={(e) => setSepayBankAccount(e.target.value)}
+								placeholder="0342211914"
+								style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1.5px solid var(--border)', boxSizing: 'border-box' }}
+							/>
+						</div>
+						<div>
+							<label style={{ display: 'block', fontWeight: 700, fontSize: '0.84rem', marginBottom: '6px' }}>
+								Tên chủ tài khoản
+							</label>
+							<input
+								type="text"
+								value={sepayAccountName}
+								onChange={(e) => setSepayAccountName(e.target.value)}
+								placeholder="SHOPACC MBBANK"
+								style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1.5px solid var(--border)', boxSizing: 'border-box' }}
+							/>
+						</div>
+						<div>
+							<label style={{ display: 'block', fontWeight: 700, fontSize: '0.84rem', marginBottom: '6px' }}>
+								SePay API Token {sepayMaskedToken ? `(Đã lưu: ${sepayMaskedToken})` : '(Chưa cấu hình)'}
+							</label>
+							<input
+								type="password"
+								value={sepayApiToken}
+								onChange={(e) => setSepayApiToken(e.target.value)}
+								placeholder={sepayMaskedToken ? 'Để trống nếu giữ nguyên token cũ' : 'Nhập SEPAY_API_TOKEN...'}
+								style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1.5px solid var(--border)', boxSizing: 'border-box' }}
+							/>
+						</div>
 					</div>
 				</div>
 

@@ -1,26 +1,126 @@
 import { prisma } from '@/lib/prisma';
-import { requireAuth, type AuthUserWithRelations } from '@/lib/auth';
+import { formatUser, requireAuth, type AuthUserWithRelations } from '@/lib/auth';
 import { forgetCache, HOME_CACHE_KEY } from '@/lib/cache';
 import { formatCodeTimestamp, jsonError, jsonOk, parseJsonBody, toNumber } from '@/lib/helpers';
 import type { Prisma } from '@prisma/client';
 
-export async function handleSePayThongTin() {
-  const bankAccount = process.env.SEPAY_BANK_ACCOUNT || '0342211914';
-  const bankName = process.env.SEPAY_BANK_NAME || 'MBBank';
+interface SePaySettings {
+  apiToken: string;
+  baseUrl: string;
+  bankAccount: string;
+  bankName: string;
+  accountName: string;
+}
 
-  const dbBank =
-    (await prisma.taiKhoanNganHang.findFirst({ where: { so_tai_khoan: bankAccount } })) ||
-    (await prisma.taiKhoanNganHang.findFirst({
-      where: { ten_ngan_hang: { contains: 'MB', mode: 'insensitive' } },
-    }));
+async function getSePaySettings(): Promise<SePaySettings> {
+  const rows = await prisma.cauHinh.findMany({
+    where: {
+      khoa: {
+        in: [
+          'sepay_api_token',
+          'sepay_base_url',
+          'sepay_bank_account',
+          'sepay_bank_name',
+          'sepay_account_name',
+        ],
+      },
+    },
+  });
+
+  const dbMap: Record<string, string> = {};
+  for (const r of rows) {
+    if (r.gia_tri) dbMap[r.khoa] = r.gia_tri.trim();
+  }
+
+  const bankAccount =
+    process.env.SEPAY_BANK_ACCOUNT?.trim() || dbMap.sepay_bank_account || '0342211914';
+  const bankName =
+    process.env.SEPAY_BANK_NAME?.trim() || dbMap.sepay_bank_name || 'MBBank';
+  const baseUrl = (
+    process.env.SEPAY_BASE_URL?.trim() ||
+    dbMap.sepay_base_url ||
+    'https://my.sepay.vn/userapi'
+  ).replace(/\/+$/, '');
+  const apiToken = process.env.SEPAY_API_TOKEN?.trim() || dbMap.sepay_api_token || '';
+
+  let accountName = dbMap.sepay_account_name || '';
+  if (!accountName) {
+    const dbBank =
+      (await prisma.taiKhoanNganHang.findFirst({ where: { so_tai_khoan: bankAccount } })) ||
+      (await prisma.taiKhoanNganHang.findFirst({
+        where: { ten_ngan_hang: { contains: 'MB', mode: 'insensitive' } },
+      }));
+    accountName = dbBank?.ten_chu_tai_khoan || 'SHOPACC MBBANK';
+  }
+
+  return { apiToken, baseUrl, bankAccount, bankName, accountName };
+}
+
+export async function handleSePayThongTin() {
+  const cfg = await getSePaySettings();
 
   return jsonOk({
-    bank_name: bankName,
-    bank_display: 'MB Bank (Ngân hàng TMCP Quân Đội)',
-    account_number: bankAccount,
-    account_name: dbBank?.ten_chu_tai_khoan || 'SHOPACC MBBANK',
+    bank_name: cfg.bankName,
+    bank_display: `${cfg.bankName} (Ngân hàng nhận tự động SePay)`,
+    account_number: cfg.bankAccount,
+    account_name: cfg.accountName,
     min_amount: 2000,
   });
+}
+
+export async function handleGetSePayCauHinh(req: Request) {
+  const auth = await requireAuth(req);
+  if (auth.error || !auth.user) return auth.error;
+  if (!formatUser(auth.user).is_admin) {
+    return jsonError('Chỉ quản trị viên mới có quyền xem cấu hình SePay', 403);
+  }
+
+  const cfg = await getSePaySettings();
+  const maskedToken = cfg.apiToken
+    ? `${cfg.apiToken.slice(0, 6)}...${cfg.apiToken.slice(-4)}`
+    : '';
+
+  return jsonOk({
+    bank_name: cfg.bankName,
+    bank_account: cfg.bankAccount,
+    account_name: cfg.accountName,
+    base_url: cfg.baseUrl,
+    has_token: Boolean(cfg.apiToken),
+    masked_token: maskedToken,
+  });
+}
+
+export async function handleCapNhatSePayCauHinh(req: Request) {
+  const auth = await requireAuth(req);
+  if (auth.error || !auth.user) return auth.error;
+  if (!formatUser(auth.user).is_admin) {
+    return jsonError('Chỉ quản trị viên mới có quyền cập nhật cấu hình SePay', 403);
+  }
+
+  const body = await parseJsonBody(req);
+  const entries: [string, string | undefined][] = [
+    ['sepay_bank_name', body.bank_name !== undefined ? String(body.bank_name).trim() : undefined],
+    ['sepay_bank_account', body.bank_account !== undefined ? String(body.bank_account).trim() : undefined],
+    ['sepay_account_name', body.account_name !== undefined ? String(body.account_name).trim() : undefined],
+    ['sepay_base_url', body.base_url !== undefined ? String(body.base_url).trim() : undefined],
+  ];
+
+  // Only update token when admin enters a new non-empty value
+  if (body.api_token && String(body.api_token).trim() !== '') {
+    entries.push(['sepay_api_token', String(body.api_token).trim()]);
+  }
+
+  for (const [khoa, giaTri] of entries) {
+    if (giaTri !== undefined) {
+      await prisma.cauHinh.upsert({
+        where: { khoa },
+        update: { gia_tri: giaTri },
+        create: { khoa, gia_tri: giaTri },
+      });
+    }
+  }
+
+  return handleGetSePayCauHinh(req);
 }
 
 async function processSePayTransaction(
@@ -41,7 +141,7 @@ async function processSePayTransaction(
   const contentCompact = content.replace(/[^A-Z0-9]/g, '');
   if (amountIn < 2000 || !contentCompact) return 0;
 
-  // 1. Match pending deposit order
+  // 1. Match pending deposit order (prioritize exact ma_giao_dich match before generic memo)
   const pendingDeposits = await prisma.napTien.findMany({
     where: {
       trang_thai: 'cho_xu_ly',
@@ -53,10 +153,19 @@ async function processSePayTransaction(
   let matchedDeposit = null;
   for (const dep of pendingDeposits) {
     const code = String(dep.ma_giao_dich || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    const memo = String(dep.noi_dung_chuyen_khoan || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if ((code && contentCompact.includes(code)) || (memo && contentCompact.includes(memo))) {
+    if (code && contentCompact.includes(code)) {
       matchedDeposit = dep;
       break;
+    }
+  }
+
+  if (!matchedDeposit) {
+    for (const dep of pendingDeposits) {
+      const memo = String(dep.noi_dung_chuyen_khoan || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (memo && contentCompact.includes(memo)) {
+        matchedDeposit = dep;
+        break;
+      }
     }
   }
 
@@ -181,21 +290,22 @@ export async function handleSePayKiemTra(req: Request) {
   const auth = await requireAuth(req);
   if (auth.error || !auth.user) return auth.error;
 
-  const token = process.env.SEPAY_API_TOKEN;
-  const baseUrl = (process.env.SEPAY_BASE_URL || 'https://my.sepay.vn/userapi').replace(/\/+$/, '');
-  const accountNumber = process.env.SEPAY_BANK_ACCOUNT || '0342211914';
+  const cfg = await getSePaySettings();
 
-  if (!token) {
-    return jsonError('Chưa cấu hình SEPAY_API_TOKEN trên hệ thống', 500);
+  if (!cfg.apiToken) {
+    return jsonError(
+      'Chưa cấu hình SEPAY_API_TOKEN. Vui lòng nhập SePay API Token trong Admin → Cấu hình Website hoặc biến môi trường Vercel.',
+      500,
+    );
   }
 
   let payload: { transactions?: Record<string, unknown>[] } = {};
   try {
     const res = await fetch(
-      `${baseUrl}/transactions/list?account_number=${encodeURIComponent(accountNumber)}&limit=20`,
+      `${cfg.baseUrl}/transactions/list?account_number=${encodeURIComponent(cfg.bankAccount)}&limit=20`,
       {
         headers: {
-          Authorization: `Bearer ${token}`,
+          Authorization: `Bearer ${cfg.apiToken}`,
           Accept: 'application/json',
         },
         cache: 'no-store',
