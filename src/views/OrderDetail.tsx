@@ -80,7 +80,18 @@ export default function OrderDetail(): JSX.Element {
 
 	const copyText = (val: string, key: string) => {
 		if (!val) return;
-		navigator.clipboard?.writeText(val);
+		if (navigator.clipboard?.writeText) {
+			navigator.clipboard.writeText(val).catch(() => {});
+		} else {
+			const textarea = document.createElement('textarea');
+			textarea.value = val;
+			textarea.style.position = 'fixed';
+			textarea.style.opacity = '0';
+			document.body.appendChild(textarea);
+			textarea.select();
+			document.execCommand('copy');
+			document.body.removeChild(textarea);
+		}
 		setCopiedKey(key);
 		toast.success('Đã sao chép vào bộ nhớ tạm');
 		setTimeout(() => setCopiedKey(''), 1800);
@@ -91,7 +102,7 @@ export default function OrderDetail(): JSX.Element {
 			return <span style={{ color: 'var(--muted)' }}>—</span>;
 		}
 		return (
-			<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+			<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', whiteSpace: 'nowrap' }}>
 				<code
 					style={{
 						background: '#fff8f1',
@@ -101,7 +112,7 @@ export default function OrderDetail(): JSX.Element {
 						fontWeight: 700,
 						color: 'var(--text)',
 						fontSize: '0.88rem',
-						wordBreak: 'break-all',
+						whiteSpace: 'nowrap',
 					}}
 				>
 					{value}
@@ -265,16 +276,24 @@ export default function OrderDetail(): JSX.Element {
 												</td>
 											</tr>
 										) : (
-											order.tai_khoan_da_mua.map((acc, idx) => (
-												<tr key={acc.id_tai_khoan_game}>
-													<td><strong>{idx + 1}</strong></td>
-													<td>{renderCopyCell(acc.tai_khoan, `u-${idx}`)}</td>
-													<td>{renderCopyCell(acc.mat_khau, `p-${idx}`)}</td>
-													<td>{renderCopyCell(acc.gmail, `g-${idx}`)}</td>
-													<td>{renderCopyCell(acc.mat_khau_gmail, `gp-${idx}`)}</td>
-													<td>{renderCopyCell(acc.thong_tin_khac, `o-${idx}`)}</td>
-												</tr>
-											))
+											order.tai_khoan_da_mua.map((acc, idx) => {
+												const rawParts = (acc.raw || '').split('|').map((s) => s.trim());
+												const uVal = acc.tai_khoan || rawParts[0] || '';
+												const pVal = acc.mat_khau || rawParts[1] || '';
+												const gVal = acc.gmail || rawParts[2] || '';
+												const gpVal = acc.mat_khau_gmail || rawParts[3] || '';
+												const oVal = acc.thong_tin_khac || (rawParts.length > 4 ? rawParts.slice(4).join(' | ') : '');
+												return (
+													<tr key={acc.id_tai_khoan_game}>
+														<td><strong>{idx + 1}</strong></td>
+														<td>{renderCopyCell(uVal, `u-${idx}`)}</td>
+														<td>{renderCopyCell(pVal, `p-${idx}`)}</td>
+														<td>{renderCopyCell(gVal, `g-${idx}`)}</td>
+														<td>{renderCopyCell(gpVal, `gp-${idx}`)}</td>
+														<td>{renderCopyCell(oVal, `o-${idx}`)}</td>
+													</tr>
+												);
+											})
 										)}
 									</tbody>
 								</table>

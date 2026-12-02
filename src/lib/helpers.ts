@@ -145,7 +145,7 @@ export function serializeForJson<T>(input: T): unknown {
     const out: Record<string, unknown> = {};
 
     for (const [key, val] of Object.entries(raw)) {
-      if (key === 'mat_khau') continue;
+      if (key === 'mat_khau' && 'id_nguoi_dung' in raw && !('id_tai_khoan_game' in raw)) continue;
 
       if (key === 'nguoi_dung_vai_tro' && Array.isArray(val)) {
         out['vai_tro'] = val
