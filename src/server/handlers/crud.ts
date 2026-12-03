@@ -470,6 +470,47 @@ function getDelegate(modelName: keyof typeof prisma): PrismaDelegate {
   return prisma[modelName] as unknown as PrismaDelegate;
 }
 
+async function syncSanPhamThuocTinh(productId: number, rawSpecs: string): Promise<void> {
+  const lines = rawSpecs
+    .split(/\r\n|\r|\n/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.thuocTinhSanPham.deleteMany({
+      where: { id_san_pham: productId },
+    });
+
+    for (const line of lines) {
+      let attrName = line;
+      let attrVal = '';
+      if (line.includes(':')) {
+        const idx = line.indexOf(':');
+        attrName = line.slice(0, idx).trim();
+        attrVal = line.slice(idx + 1).trim();
+      }
+      if (!attrName) continue;
+
+      const attr = await tx.thuocTinhSanPham.create({
+        data: {
+          id_san_pham: productId,
+          ten_thuoc_tinh: attrName,
+          kieu_du_lieu: 'chuoi',
+        },
+      });
+
+      if (attrVal) {
+        await tx.giaTriThuocTinh.create({
+          data: {
+            id_thuoc_tinh_san_pham: attr.id_thuoc_tinh_san_pham,
+            gia_tri: attrVal,
+          },
+        });
+      }
+    }
+  });
+}
+
 function normalizeRecordOutput(resource: string, item: unknown): unknown {
   if (!item || typeof item !== 'object') return item;
   if (resource === 'san-pham') {
@@ -655,21 +696,34 @@ export async function handleCrudRequest(req: Request, resource: string, action?:
       });
 
       // Post-create side effects
-      if (resource === 'san-pham' && body.duong_dan_anh && String(body.duong_dan_anh).trim()) {
+      if (resource === 'san-pham') {
         const spId = Number(created.id_san_pham);
-        await prisma.anhSanPham.create({
-          data: {
-            id_san_pham: spId,
-            duong_dan_anh: String(body.duong_dan_anh).trim(),
-            mo_ta_anh: String(created.ten_san_pham || 'Ảnh sản phẩm'),
-            anh_dai_dien: true,
-            thu_tu: 1,
-          },
-        });
-        created = (await delegate.findUnique({
-          where: { id_san_pham: spId },
-          include: cfg.include,
-        })) as Record<string, unknown>;
+        let needReload = false;
+
+        if (body.duong_dan_anh && String(body.duong_dan_anh).trim()) {
+          await prisma.anhSanPham.create({
+            data: {
+              id_san_pham: spId,
+              duong_dan_anh: String(body.duong_dan_anh).trim(),
+              mo_ta_anh: String(created.ten_san_pham || 'Ảnh sản phẩm'),
+              anh_dai_dien: true,
+              thu_tu: 1,
+            },
+          });
+          needReload = true;
+        }
+
+        if ('noi_dung_thong_tin' in body && body.noi_dung_thong_tin !== undefined) {
+          await syncSanPhamThuocTinh(spId, String(body.noi_dung_thong_tin || ''));
+          needReload = true;
+        }
+
+        if (needReload) {
+          created = (await delegate.findUnique({
+            where: { id_san_pham: spId },
+            include: cfg.include,
+          })) as Record<string, unknown>;
+        }
       } else if (resource === 'tai-khoan-game' && created.id_san_pham) {
         await syncSanPhamStockAndStatus(Number(created.id_san_pham));
       } else if (resource === 'nguoi-dung') {
@@ -779,31 +833,44 @@ export async function handleCrudRequest(req: Request, resource: string, action?:
       });
 
       // Post-update side effects
-      if (resource === 'san-pham' && body.duong_dan_anh && String(body.duong_dan_anh).trim()) {
-        const existingImg = await prisma.anhSanPham.findFirst({
-          where: { id_san_pham: recordId },
-          orderBy: [{ anh_dai_dien: 'desc' }, { thu_tu: 'asc' }],
-        });
-        if (existingImg) {
-          await prisma.anhSanPham.update({
-            where: { id_anh_san_pham: existingImg.id_anh_san_pham },
-            data: { duong_dan_anh: String(body.duong_dan_anh).trim(), anh_dai_dien: true },
+      if (resource === 'san-pham') {
+        let needReload = false;
+
+        if (body.duong_dan_anh && String(body.duong_dan_anh).trim()) {
+          const existingImg = await prisma.anhSanPham.findFirst({
+            where: { id_san_pham: recordId },
+            orderBy: [{ anh_dai_dien: 'desc' }, { thu_tu: 'asc' }],
           });
-        } else {
-          await prisma.anhSanPham.create({
-            data: {
-              id_san_pham: recordId,
-              duong_dan_anh: String(body.duong_dan_anh).trim(),
-              mo_ta_anh: String(updated.ten_san_pham || 'Ảnh sản phẩm'),
-              anh_dai_dien: true,
-              thu_tu: 1,
-            },
-          });
+          if (existingImg) {
+            await prisma.anhSanPham.update({
+              where: { id_anh_san_pham: existingImg.id_anh_san_pham },
+              data: { duong_dan_anh: String(body.duong_dan_anh).trim(), anh_dai_dien: true },
+            });
+          } else {
+            await prisma.anhSanPham.create({
+              data: {
+                id_san_pham: recordId,
+                duong_dan_anh: String(body.duong_dan_anh).trim(),
+                mo_ta_anh: String(updated.ten_san_pham || 'Ảnh sản phẩm'),
+                anh_dai_dien: true,
+                thu_tu: 1,
+              },
+            });
+          }
+          needReload = true;
         }
-        updated = (await delegate.findUnique({
-          where: { id_san_pham: recordId },
-          include: cfg.include,
-        })) as Record<string, unknown>;
+
+        if ('noi_dung_thong_tin' in body && body.noi_dung_thong_tin !== undefined) {
+          await syncSanPhamThuocTinh(recordId, String(body.noi_dung_thong_tin || ''));
+          needReload = true;
+        }
+
+        if (needReload) {
+          updated = (await delegate.findUnique({
+            where: { id_san_pham: recordId },
+            include: cfg.include,
+          })) as Record<string, unknown>;
+        }
       } else if (resource === 'tai-khoan-game') {
         const oldSpId = toInt(existing.id_san_pham);
         const newSpId = toInt(updated.id_san_pham);

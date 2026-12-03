@@ -33,7 +33,14 @@ interface SanPhamItem {
 	tro_choi?: TroChoiItem;
 	danh_muc?: DanhMucItem;
 	anh_san_pham?: { duong_dan_anh: string; anh_dai_dien?: boolean }[];
+	thuoc_tinh?: {
+		id_thuoc_tinh_san_pham?: number;
+		ten_thuoc_tinh: string;
+		gia_tri?: { gia_tri: string }[];
+	}[];
 }
+
+const PREVIEW_BADGE_COLORS = ['#111827', '#2e4374', '#5b0888', '#004225', '#d97706', '#0f766e'];
 
 export default function AdminProducts(): JSX.Element {
 	const [products, setProducts] = useState<SanPhamItem[]>([]);
@@ -51,6 +58,7 @@ export default function AdminProducts(): JSX.Element {
 	const [giaBan, setGiaBan] = useState<number>(0);
 	const [giaGoc, setGiaGoc] = useState<number>(0);
 	const [soLuongTon, setSoLuongTon] = useState<number>(1);
+	const [noiDungThongTin, setNoiDungThongTin] = useState('');
 	const [moTa, setMoTa] = useState('');
 	const [duongDanAnh, setDuongDanAnh] = useState('');
 	const [uploadingImg, setUploadingImg] = useState(false);
@@ -93,6 +101,7 @@ export default function AdminProducts(): JSX.Element {
 		setGiaBan(0);
 		setGiaGoc(0);
 		setSoLuongTon(1);
+		setNoiDungThongTin('Rank: Cao Thủ 15*\nSố Tướng: 80\nSố Skin: 120\nTình Trạng: Trắng thông tin');
 		setMoTa('');
 		setDuongDanAnh('');
 		setTrangThai('dang_ban');
@@ -108,6 +117,13 @@ export default function AdminProducts(): JSX.Element {
 		setGiaBan(Number(row.gia_ban ?? 0));
 		setGiaGoc(Number(row.gia_goc ?? 0));
 		setSoLuongTon(Number(row.so_luong_ton ?? 0));
+		const existingSpecs = (row.thuoc_tinh ?? [])
+			.map((attr) => {
+				const val = attr.gia_tri?.[0]?.gia_tri ?? '';
+				return val ? `${attr.ten_thuoc_tinh}: ${val}` : attr.ten_thuoc_tinh;
+			})
+			.join('\n');
+		setNoiDungThongTin(existingSpecs);
 		setMoTa(row.mo_ta ?? '');
 		const currentImg =
 			row.anh_san_pham?.find((a) => a.anh_dai_dien)?.duong_dan_anh ||
@@ -175,6 +191,7 @@ export default function AdminProducts(): JSX.Element {
 				gia_ban: giaBan,
 				gia_goc: giaGoc,
 				so_luong_ton: soLuongTon,
+				noi_dung_thong_tin: noiDungThongTin,
 				mo_ta: moTa,
 				duong_dan_anh: duongDanAnh.trim() || undefined,
 				trang_thai: trangThai,
@@ -608,9 +625,57 @@ export default function AdminProducts(): JSX.Element {
 								</div>
 							</div>
 
+							{/* Nội dung các ô thuộc tính dấu tích ✔ trên thẻ sản phẩm */}
 							<div>
 								<label style={{ display: 'block', fontWeight: 700, fontSize: '0.84rem', marginBottom: '5px' }}>
-									Mô tả
+									Thông tin nổi bật trên thẻ Acc (mỗi dòng 1 ô dấu tích ✔)
+								</label>
+								<textarea
+									rows={4}
+									placeholder={'Rank: Cao Thủ 15*\nSố Tướng: 76\nSố Skin: 117\nTình Trạng: Full thông tin klk số thay ngay, giao mail'}
+									value={noiDungThongTin}
+									onChange={(e) => setNoiDungThongTin(e.target.value)}
+									style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1.5px solid var(--border)', boxSizing: 'border-box' }}
+								/>
+								{noiDungThongTin.trim() !== '' && (
+									<div style={{ marginTop: '8px', padding: '10px 12px', borderRadius: '10px', background: '#fffaf5', border: '1px solid var(--border)' }}>
+										<div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-light)', marginBottom: '6px' }}>
+											Xem trước các ô thông tin trên thẻ sản phẩm:
+										</div>
+										<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+											{noiDungThongTin
+												.split(/\r?\n/)
+												.map((s) => s.trim())
+												.filter(Boolean)
+												.slice(0, 6)
+												.map((line, idx) => (
+													<div
+														key={idx}
+														style={{
+															background: PREVIEW_BADGE_COLORS[idx % PREVIEW_BADGE_COLORS.length],
+															color: '#ffffff',
+															padding: '6px 9px',
+															borderRadius: '7px',
+															fontSize: '0.74rem',
+															fontWeight: 800,
+															textTransform: 'uppercase',
+															display: 'flex',
+															alignItems: 'flex-start',
+															gap: '5px',
+														}}
+													>
+														<span>✔</span>
+														<span>{line}</span>
+													</div>
+												))}
+										</div>
+									</div>
+								)}
+							</div>
+
+							<div>
+								<label style={{ display: 'block', fontWeight: 700, fontSize: '0.84rem', marginBottom: '5px' }}>
+									Mô tả chi tiết
 								</label>
 								<textarea
 									rows={3}
