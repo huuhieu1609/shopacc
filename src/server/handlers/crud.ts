@@ -28,6 +28,7 @@ interface ResourceConfig {
   primaryKey: string;
   label: string;
   include?: Record<string, unknown>;
+  listInclude?: Record<string, unknown>;
   fillable: string[];
   intFields?: string[];
   decimalFields?: string[];
@@ -118,16 +119,22 @@ const RESOURCE_MAP: Record<string, ResourceConfig> = {
     model: 'sanPham',
     primaryKey: 'id_san_pham',
     label: 'sản phẩm',
+    listInclude: {
+      tro_choi: { select: { id_tro_choi: true, ten_tro_choi: true, slug: true } },
+      danh_muc: { select: { id_danh_muc: true, ten_danh_muc: true } },
+      anh_san_pham: true,
+      thuoc_tinh: { include: { gia_tri: true } },
+    },
     include: {
       tro_choi: true,
-      danh_muc: true,
+      danh_muc: { select: { id_danh_muc: true, ten_danh_muc: true } },
       anh_san_pham: true,
       thuoc_tinh: { include: { gia_tri: true } },
       san_pham_nhan: { include: { nhan: true } },
       bao_hanh: true,
       tai_khoan_game: {
         where: { trang_thai: 'trong_kho' },
-        include: { anh: true },
+        select: { id_tai_khoan_game: true, anh: true },
       },
     },
     fillable: [
@@ -575,10 +582,11 @@ export async function handleCrudRequest(req: Request, resource: string, action?:
     if (!action && method === 'GET') {
       const isAll = url.searchParams.get('all') === '1' || url.searchParams.get('all') === 'true';
       const orderBy = { [cfg.primaryKey]: 'desc' };
+      const indexInclude = cfg.listInclude ?? cfg.include;
 
       if (isAll) {
         const rows = await delegate.findMany({
-          ...(cfg.include ? { include: cfg.include } : {}),
+          ...(indexInclude ? { include: indexInclude } : {}),
           orderBy,
         });
         const normalized = rows.map((r) => normalizeRecordOutput(resource, r));
@@ -590,7 +598,7 @@ export async function handleCrudRequest(req: Request, resource: string, action?:
       const [total, rows] = await Promise.all([
         delegate.count(),
         delegate.findMany({
-          ...(cfg.include ? { include: cfg.include } : {}),
+          ...(indexInclude ? { include: indexInclude } : {}),
           orderBy,
           skip: (page - 1) * perPage,
           take: perPage,

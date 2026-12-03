@@ -101,15 +101,21 @@ export default function Deposit(): JSX.Element {
 		[isAuthenticated, user, updateBalance, toast],
 	);
 
-	// Tự động kiểm tra SePay ngay khi vào trang và lặp lại mỗi 5 giây khi người dùng đã đăng nhập
+	// Chỉ tự động kiểm tra SePay khi đã bấm Tạo lệnh nạp, đang mở tab trên màn hình (tối đa 15 phút để tiết kiệm quota DB)
 	useEffect(() => {
-		if (!isAuthenticated) return;
+		if (!isAuthenticated || !activeOrderCode) return;
 		handleCheckSePay(true);
+		const startedAt = Date.now();
 		const timer = setInterval(() => {
+			if (document.visibilityState !== 'visible') return;
+			if (Date.now() - startedAt > 15 * 60 * 1000) {
+				clearInterval(timer);
+				return;
+			}
 			handleCheckSePay(true);
-		}, 5000);
+		}, 10000);
 		return () => clearInterval(timer);
-	}, [isAuthenticated, handleCheckSePay]);
+	}, [isAuthenticated, activeOrderCode, handleCheckSePay]);
 
 	const handleCreateDeposit = async (e: React.FormEvent) => {
 		e.preventDefault();

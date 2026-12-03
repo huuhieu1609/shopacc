@@ -58,7 +58,7 @@ async function compressImageIfNeeded(file: File): Promise<File> {
 		typeof window === 'undefined' ||
 		file.type === 'image/gif' ||
 		!file.type.startsWith('image/') ||
-		file.size <= 180 * 1024
+		file.size <= 45 * 1024
 	) {
 		return file;
 	}
@@ -69,7 +69,7 @@ async function compressImageIfNeeded(file: File): Promise<File> {
 
 		img.onload = () => {
 			URL.revokeObjectURL(objectUrl);
-			const maxDim = 1280;
+			const maxDim = 850;
 			let { width, height } = img;
 
 			if (width > maxDim || height > maxDim) {
@@ -98,7 +98,7 @@ async function compressImageIfNeeded(file: File): Promise<File> {
 					resolve(new File([blob], `${baseName}.webp`, { type: 'image/webp' }));
 				},
 				'image/webp',
-				0.84,
+				0.74,
 			);
 		};
 

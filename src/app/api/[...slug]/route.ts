@@ -108,6 +108,12 @@ async function routeApi(req: NextRequest, context: { params: Promise<{ slug: str
         500,
       );
     }
+    if (msg.includes('exceeded the quota')) {
+      return jsonError(
+        'Database PostgreSQL đã chạm trần giới hạn gói miễn phí (Neon Quota Exceeded). Vui lòng mở Neon Console giải phóng dung lượng / nâng cấp hoặc chuyển sang Supabase Free.',
+        500,
+      );
+    }
     if (e?.code === 'P1001' || msg.includes("Can't reach database server")) {
       return jsonError(
         'Không thể kết nối tới máy chủ PostgreSQL. Vui lòng kiểm tra lại DATABASE_URL trên Vercel.',

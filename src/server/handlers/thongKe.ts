@@ -161,7 +161,7 @@ export async function handleDuLieuTrangChu() {
           so_luong_ton: true,
           trang_thai: true,
           tro_choi: { select: { id_tro_choi: true, ten_tro_choi: true, slug: true } },
-          danh_muc: { select: { id_danh_muc: true, ten_danh_muc: true, anh_danh_muc: true } },
+          danh_muc: { select: { id_danh_muc: true, ten_danh_muc: true } },
           anh_san_pham: {
             select: {
               id_anh_san_pham: true,
@@ -283,6 +283,6 @@ export async function handleDuLieuTrangChu() {
     realtime_activities: activities,
   });
 
-  setCache(HOME_CACHE_KEY, payload, 60);
+  setCache(HOME_CACHE_KEY, payload, 600);
   return jsonOk(payload, 'Thành công');
 }
