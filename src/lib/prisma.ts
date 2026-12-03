@@ -4,11 +4,18 @@ function normalizePrismaPostgresUrl(raw: string | undefined): string | undefined
   if (!raw) return undefined;
   try {
     const parsed = new URL(raw);
-    // Strip channel_binding=require for maximum Prisma Rust engine compatibility on serverless Linux
+    // Strip provider-specific params that Prisma's Rust query engine rejects
     parsed.searchParams.delete('channel_binding');
-    // Enable pgbouncer mode automatically on Neon/Supabase pooler hosts to avoid prepared statement errors
-    if (parsed.hostname.includes('-pooler.') && !parsed.searchParams.has('pgbouncer')) {
+    parsed.searchParams.delete('supa');
+    // Enable pgbouncer mode automatically on Neon (-pooler.) and Supabase transaction pooler (:6543)
+    if (
+      (parsed.hostname.includes('-pooler.') || parsed.port === '6543') &&
+      !parsed.searchParams.has('pgbouncer')
+    ) {
       parsed.searchParams.set('pgbouncer', 'true');
+    }
+    if (!parsed.searchParams.has('connect_timeout')) {
+      parsed.searchParams.set('connect_timeout', '15');
     }
     return parsed.toString();
   } catch {

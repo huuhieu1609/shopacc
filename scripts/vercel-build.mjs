@@ -5,8 +5,16 @@ function normalizeUrl(raw, forMigration = false) {
   try {
     const parsed = new URL(raw);
     parsed.searchParams.delete('channel_binding');
-    if (!forMigration && parsed.hostname.includes('-pooler.') && !parsed.searchParams.has('pgbouncer')) {
+    parsed.searchParams.delete('supa');
+    if (
+      !forMigration &&
+      (parsed.hostname.includes('-pooler.') || parsed.port === '6543') &&
+      !parsed.searchParams.has('pgbouncer')
+    ) {
       parsed.searchParams.set('pgbouncer', 'true');
+    }
+    if (!parsed.searchParams.has('connect_timeout')) {
+      parsed.searchParams.set('connect_timeout', '20');
     }
     return parsed.toString();
   } catch {
@@ -32,7 +40,8 @@ const runtimeUrl = normalizeUrl(
   process.env.DATABASE_URL ||
     process.env.POSTGRES_PRISMA_URL ||
     process.env.POSTGRES_URL ||
-    process.env.DATABASE_URL_UNPOOLED,
+    process.env.DATABASE_URL_UNPOOLED ||
+    process.env.POSTGRES_URL_NON_POOLING,
   false,
 );
 
