@@ -2,8 +2,17 @@ import { PrismaClient } from '@prisma/client';
 
 function normalizePrismaPostgresUrl(raw: string | undefined): string | undefined {
   if (!raw) return undefined;
+  // Strip accidental KEY= prefix or surrounding quotes when pasted into env vars UI
+  const cleaned = raw
+    .trim()
+    .replace(/^[A-Z0-9_]+\s*=\s*/, '')
+    .replace(/^['"]|['"]$/g, '')
+    .trim();
+  if (!cleaned.startsWith('postgres://') && !cleaned.startsWith('postgresql://')) {
+    return undefined;
+  }
   try {
-    const parsed = new URL(raw);
+    const parsed = new URL(cleaned);
     // Strip provider-specific params that Prisma's Rust query engine rejects
     parsed.searchParams.delete('channel_binding');
     parsed.searchParams.delete('supa');

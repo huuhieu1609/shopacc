@@ -1,13 +1,26 @@
 import { execSync } from 'node:child_process';
 
-function normalizeUrl(raw, forMigration = false) {
+function cleanRawUrl(raw) {
   if (!raw) return undefined;
+  const cleaned = String(raw)
+    .trim()
+    .replace(/^[A-Z0-9_]+\s*=\s*/, '')
+    .replace(/^['"]|['"]$/g, '')
+    .trim();
+  if (!cleaned.startsWith('postgres://') && !cleaned.startsWith('postgresql://')) {
+    return undefined;
+  }
+  return cleaned;
+}
+
+function normalizeRuntimeUrl(raw) {
+  const cleaned = cleanRawUrl(raw);
+  if (!cleaned) return undefined;
   try {
-    const parsed = new URL(raw);
+    const parsed = new URL(cleaned);
     parsed.searchParams.delete('channel_binding');
     parsed.searchParams.delete('supa');
     if (
-      !forMigration &&
       (parsed.hostname.includes('-pooler.') || parsed.port === '6543') &&
       !parsed.searchParams.has('pgbouncer')
     ) {
@@ -18,7 +31,46 @@ function normalizeUrl(raw, forMigration = false) {
     }
     return parsed.toString();
   } catch {
-    return raw;
+    return cleaned;
+  }
+}
+
+function deriveMigrationUrl() {
+  // If DATABASE_URL uses Supabase IPv4 pooler (:6543), derive IPv4 Session Pooler (:5432)
+  // because Supabase's direct host (db.*.supabase.co) is IPv6-only and unreachable from CI containers!
+  const poolerCandidate = cleanRawUrl(
+    process.env.DATABASE_URL || process.env.POSTGRES_PRISMA_URL || process.env.POSTGRES_URL,
+  );
+  if (poolerCandidate && poolerCandidate.includes('pooler.supabase.com')) {
+    try {
+      const parsed = new URL(poolerCandidate);
+      parsed.port = '5432';
+      parsed.searchParams.delete('pgbouncer');
+      parsed.searchParams.delete('supa');
+      parsed.searchParams.delete('channel_binding');
+      parsed.searchParams.set('connect_timeout', '20');
+      return parsed.toString();
+    } catch {
+      // Fallback below
+    }
+  }
+
+  const directCandidate = cleanRawUrl(
+    process.env.DATABASE_URL_UNPOOLED ||
+      process.env.POSTGRES_URL_NON_POOLING ||
+      process.env.DATABASE_URL ||
+      process.env.POSTGRES_URL,
+  );
+  if (!directCandidate) return undefined;
+  try {
+    const parsed = new URL(directCandidate);
+    parsed.searchParams.delete('pgbouncer');
+    parsed.searchParams.delete('supa');
+    parsed.searchParams.delete('channel_binding');
+    parsed.searchParams.set('connect_timeout', '20');
+    return parsed.toString();
+  } catch {
+    return directCandidate;
   }
 }
 
@@ -27,22 +79,13 @@ function run(cmd, customEnv = process.env) {
   execSync(cmd, { stdio: 'inherit', env: customEnv });
 }
 
-const migrationUrl = normalizeUrl(
-  process.env.DATABASE_URL_UNPOOLED ||
-    process.env.POSTGRES_URL_NON_POOLING ||
-    process.env.DATABASE_URL ||
-    process.env.POSTGRES_URL ||
-    process.env.POSTGRES_PRISMA_URL,
-  true,
-);
-
-const runtimeUrl = normalizeUrl(
+const migrationUrl = deriveMigrationUrl();
+const runtimeUrl = normalizeRuntimeUrl(
   process.env.DATABASE_URL ||
     process.env.POSTGRES_PRISMA_URL ||
     process.env.POSTGRES_URL ||
     process.env.DATABASE_URL_UNPOOLED ||
     process.env.POSTGRES_URL_NON_POOLING,
-  false,
 );
 
 if (runtimeUrl) {
