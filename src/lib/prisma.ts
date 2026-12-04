@@ -1,13 +1,31 @@
 import { PrismaClient } from '@prisma/client';
 
+// Fix passwords pasted as "[secret ]" (Supabase placeholder brackets) or containing raw spaces/special chars
+export function fixPasswordInUrl(url: string): string {
+  const m = url.match(/^(postgres(?:ql)?:\/\/)([^:@\/]+):(.*)@([^@]+)$/);
+  if (!m) return url;
+  let pwd = m[3];
+  const bracket = pwd.match(/^\[(.*)\]$/);
+  if (bracket) pwd = bracket[1];
+  let decoded = pwd;
+  try {
+    decoded = decodeURIComponent(pwd);
+  } catch {
+    decoded = pwd;
+  }
+  return `${m[1]}${m[2]}:${encodeURIComponent(decoded)}@${m[4]}`;
+}
+
 function normalizePrismaPostgresUrl(raw: string | undefined): string | undefined {
   if (!raw) return undefined;
   // Strip accidental KEY= prefix or surrounding quotes when pasted into env vars UI
-  const cleaned = raw
-    .trim()
-    .replace(/^[A-Z0-9_]+\s*=\s*/, '')
-    .replace(/^['"]|['"]$/g, '')
-    .trim();
+  const cleaned = fixPasswordInUrl(
+    raw
+      .trim()
+      .replace(/^[A-Z0-9_]+\s*=\s*/, '')
+      .replace(/^['"]|['"]$/g, '')
+      .trim()
+  );
   if (!cleaned.startsWith('postgres://') && !cleaned.startsWith('postgresql://')) {
     return undefined;
   }

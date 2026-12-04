@@ -10,7 +10,23 @@ function cleanRawUrl(raw) {
   if (!cleaned.startsWith('postgres://') && !cleaned.startsWith('postgresql://')) {
     return undefined;
   }
-  return cleaned;
+  return fixPasswordInUrl(cleaned);
+}
+
+// Fix passwords pasted as "[secret ]" (Supabase placeholder brackets) or containing raw spaces/special chars
+function fixPasswordInUrl(url) {
+  const m = url.match(/^(postgres(?:ql)?:\/\/)([^:@\/]+):(.*)@([^@]+)$/);
+  if (!m) return url;
+  let pwd = m[3];
+  const bracket = pwd.match(/^\[(.*)\]$/);
+  if (bracket) pwd = bracket[1];
+  let decoded = pwd;
+  try {
+    decoded = decodeURIComponent(pwd);
+  } catch {
+    decoded = pwd;
+  }
+  return `${m[1]}${m[2]}:${encodeURIComponent(decoded)}@${m[4]}`;
 }
 
 function normalizeRuntimeUrl(raw) {
