@@ -1,4 +1,5 @@
 import { execSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 
 function cleanRawUrl(raw) {
   if (!raw) return undefined;
@@ -117,6 +118,16 @@ const isRemoteDb =
 
 if (isRemoteDb) {
   console.log('Detected remote PostgreSQL URL — syncing schema and seeding initial data...');
+  try {
+    const u = new URL(migrationUrl);
+    const pwd = decodeURIComponent(u.password);
+    const hash = createHash('sha256').update(pwd).digest('hex').slice(0, 8);
+    console.log(
+      `[db-check] user=${u.username} host=${u.hostname} pwdLength=${pwd.length} endsWithSpace=${pwd.endsWith(' ')} pwdHash=${hash}`,
+    );
+  } catch {
+    console.log('[db-check] could not parse migration URL');
+  }
   try {
     run('npx prisma db push --skip-generate', { ...process.env, DATABASE_URL: migrationUrl });
     run('npx tsx prisma/seed.ts', { ...process.env, DATABASE_URL: migrationUrl });
