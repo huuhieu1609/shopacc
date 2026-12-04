@@ -515,7 +515,7 @@ async function syncSanPhamThuocTinh(productId: number, rawSpecs: string): Promis
         });
       }
     }
-  });
+  }, { maxWait: 10000, timeout: 30000 });
 }
 
 function normalizeRecordOutput(resource: string, item: unknown): unknown {

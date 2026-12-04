@@ -278,7 +278,7 @@ async function processSePayTransaction(
     });
 
     return amountIn;
-  });
+  }, { maxWait: 10000, timeout: 30000 });
 
   if (credited > 0) {
     forgetCache(HOME_CACHE_KEY);

@@ -50,110 +50,125 @@ export async function handleTaiKhoanGameBulk(req: Request) {
     return jsonError('Vui lòng chọn sản phẩm có sẵn hoặc nhập tên sản phẩm, trò chơi và danh mục mới', 422);
   }
 
-  const created = await prisma.$transaction(async (tx) => {
-    const addSpecs = async (spId: number) => {
-      if (!noiDungThongTin) return;
-      const specLines = noiDungThongTin.split(/\r\n|\r|\n/);
-      for (const sLine of specLines) {
-        const trimmed = sLine.trim();
-        if (!trimmed) continue;
-        let attrName = trimmed;
-        let attrVal = '';
-        if (trimmed.includes(':')) {
-          const colonIdx = trimmed.indexOf(':');
-          attrName = trimmed.slice(0, colonIdx).trim();
-          attrVal = trimmed.slice(colonIdx + 1).trim();
-        }
-        const attr = await tx.thuocTinhSanPham.create({
-          data: {
-            id_san_pham: spId,
-            ten_thuoc_tinh: attrName,
-            kieu_du_lieu: 'chuoi',
-          },
-        });
-        if (attrVal) {
-          await tx.giaTriThuocTinh.create({
+  const created = await prisma.$transaction(
+    async (tx) => {
+      const addSpecs = async (spId: number) => {
+        if (!noiDungThongTin) return;
+        const specLines = noiDungThongTin.split(/\r\n|\r|\n/);
+        for (const sLine of specLines) {
+          const trimmed = sLine.trim();
+          if (!trimmed) continue;
+          let attrName = trimmed;
+          let attrVal = '';
+          if (trimmed.includes(':')) {
+            const colonIdx = trimmed.indexOf(':');
+            attrName = trimmed.slice(0, colonIdx).trim();
+            attrVal = trimmed.slice(colonIdx + 1).trim();
+          }
+          const attr = await tx.thuocTinhSanPham.create({
             data: {
-              id_thuoc_tinh_san_pham: attr.id_thuoc_tinh_san_pham,
-              gia_tri: attrVal,
+              id_san_pham: spId,
+              ten_thuoc_tinh: attrName,
+              kieu_du_lieu: 'chuoi',
             },
           });
+          if (attrVal) {
+            await tx.giaTriThuocTinh.create({
+              data: {
+                id_thuoc_tinh_san_pham: attr.id_thuoc_tinh_san_pham,
+                gia_tri: attrVal,
+              },
+            });
+          }
+        }
+      };
+
+      if (!productId && tenSanPham && idTroChoi && idDanhMuc) {
+        const baseSlug = slugify(tenSanPham) || `san-pham-${Date.now()}`;
+        const existingSlug = await tx.sanPham.findUnique({ where: { slug: baseSlug } });
+        const slug = existingSlug ? `${baseSlug}-${Date.now()}` : baseSlug;
+
+        const sp = await tx.sanPham.create({
+          data: {
+            id_tro_choi: idTroChoi,
+            id_danh_muc: idDanhMuc,
+            ten_san_pham: tenSanPham,
+            slug,
+            mo_ta: ghiChu,
+            gia_ban: giaBan,
+            gia_goc: giaGoc,
+            so_luong_ton: validAccounts.length,
+            loai_san_pham: 'tai_khoan',
+            trang_thai: 'dang_ban',
+            noi_bat: false,
+            thu_tu: 0,
+          },
+        });
+        productId = sp.id_san_pham;
+
+        await addSpecs(productId);
+
+        if (hinhAnh.length > 0) {
+          await tx.anhSanPham.createMany({
+            data: hinhAnh.map((url, idx) => ({
+              id_san_pham: productId!,
+              duong_dan_anh: url,
+              mo_ta_anh: sp.ten_san_pham,
+              anh_dai_dien: idx === 0,
+              thu_tu: idx + 1,
+            })),
+          });
+        }
+      } else if (productId) {
+        await tx.sanPham.update({
+          where: { id_san_pham: productId },
+          data: { so_luong_ton: { increment: validAccounts.length } },
+        });
+        await addSpecs(productId);
+      }
+
+      // Batch insert accounts in chunks to avoid hitting interactive transaction timeout over remote DB links
+      const rowsToCreate = validAccounts.map(([username, password]) => ({
+        id_san_pham: productId!,
+        ten_dang_nhap_ma_hoa: encryptString(username),
+        mat_khau_ma_hoa: encryptString(password),
+        gia_nhap: giaNhap,
+        ghi_chu: ghiChu,
+        trang_thai: trangThai,
+      }));
+
+      const list = [];
+      const CHUNK_SIZE = 200;
+      for (let i = 0; i < rowsToCreate.length; i += CHUNK_SIZE) {
+        const chunk = rowsToCreate.slice(i, i + CHUNK_SIZE);
+        const inserted = await tx.taiKhoanGame.createManyAndReturn({
+          data: chunk,
+        });
+        list.push(...inserted);
+
+        if (hinhAnh.length > 0 && inserted.length > 0) {
+          const imgData = [];
+          for (const acc of inserted) {
+            for (let idx = 0; idx < hinhAnh.length; idx++) {
+              imgData.push({
+                id_tai_khoan_game: acc.id_tai_khoan_game,
+                duong_dan_anh: hinhAnh[idx],
+                thu_tu: idx + 1,
+              });
+            }
+          }
+          for (let j = 0; j < imgData.length; j += 500) {
+            await tx.anhTaiKhoanGame.createMany({
+              data: imgData.slice(j, j + 500),
+            });
+          }
         }
       }
-    };
 
-    if (!productId && tenSanPham && idTroChoi && idDanhMuc) {
-      const baseSlug = slugify(tenSanPham) || `san-pham-${Date.now()}`;
-      const existingSlug = await tx.sanPham.findUnique({ where: { slug: baseSlug } });
-      const slug = existingSlug ? `${baseSlug}-${Date.now()}` : baseSlug;
-
-      const sp = await tx.sanPham.create({
-        data: {
-          id_tro_choi: idTroChoi,
-          id_danh_muc: idDanhMuc,
-          ten_san_pham: tenSanPham,
-          slug,
-          mo_ta: ghiChu,
-          gia_ban: giaBan,
-          gia_goc: giaGoc,
-          so_luong_ton: validAccounts.length,
-          loai_san_pham: 'tai_khoan',
-          trang_thai: 'dang_ban',
-          noi_bat: false,
-          thu_tu: 0,
-        },
-      });
-      productId = sp.id_san_pham;
-
-      await addSpecs(productId);
-
-      for (let idx = 0; idx < hinhAnh.length; idx++) {
-        await tx.anhSanPham.create({
-          data: {
-            id_san_pham: productId,
-            duong_dan_anh: hinhAnh[idx],
-            mo_ta_anh: sp.ten_san_pham,
-            anh_dai_dien: idx === 0,
-            thu_tu: idx + 1,
-          },
-        });
-      }
-    } else if (productId) {
-      await tx.sanPham.update({
-        where: { id_san_pham: productId },
-        data: { so_luong_ton: { increment: validAccounts.length } },
-      });
-      await addSpecs(productId);
-    }
-
-    const list = [];
-    for (const [username, password] of validAccounts) {
-      const acc = await tx.taiKhoanGame.create({
-        data: {
-          id_san_pham: productId!,
-          ten_dang_nhap_ma_hoa: encryptString(username),
-          mat_khau_ma_hoa: encryptString(password),
-          gia_nhap: giaNhap,
-          ghi_chu: ghiChu,
-          trang_thai: trangThai,
-        },
-      });
-
-      for (let idx = 0; idx < hinhAnh.length; idx++) {
-        await tx.anhTaiKhoanGame.create({
-          data: {
-            id_tai_khoan_game: acc.id_tai_khoan_game,
-            duong_dan_anh: hinhAnh[idx],
-            thu_tu: idx + 1,
-          },
-        });
-      }
-
-      list.push(acc);
-    }
-
-    return list;
-  });
+      return list;
+    },
+    { maxWait: 10000, timeout: 60000 },
+  );
 
   if (productId) {
     await syncSanPhamStockAndStatus(productId);

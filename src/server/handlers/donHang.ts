@@ -205,7 +205,7 @@ export async function handleMuaNgay(req: Request) {
         ma_don_hang: donHang.ma_don_hang,
         so_du_moi: soDuSau,
       };
-    });
+    }, { maxWait: 10000, timeout: 30000 });
 
     forgetCache(HOME_CACHE_KEY);
     return jsonOk(result, 'Mua tài khoản thành công!', 201);
