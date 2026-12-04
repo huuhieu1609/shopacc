@@ -12,6 +12,21 @@ interface SePaySettings {
   accountName: string;
 }
 
+function normalizeSePayToken(raw: string | undefined): string {
+  if (!raw) return '';
+  const cleaned = raw
+    .trim()
+    .replace(/^SEPAY_API_TOKEN\s*=\s*/i, '')
+    .replace(/^Bearer\s+/i, '')
+    .replace(/^['"]|['"]$/g, '')
+    .trim();
+  // Reject Chrome autofill account credentials (e.g. user|pass|mail|pass) or whitespace/placeholder strings
+  if (!cleaned || /[\s|@]/.test(cleaned) || cleaned.length < 16) {
+    return '';
+  }
+  return cleaned;
+}
+
 async function getSePaySettings(): Promise<SePaySettings> {
   const rows = await prisma.cauHinh.findMany({
     where: {
@@ -33,15 +48,18 @@ async function getSePaySettings(): Promise<SePaySettings> {
   }
 
   const bankAccount =
-    process.env.SEPAY_BANK_ACCOUNT?.trim() || dbMap.sepay_bank_account || '0342211914';
+    dbMap.sepay_bank_account || process.env.SEPAY_BANK_ACCOUNT?.trim() || '0342211914';
   const bankName =
-    process.env.SEPAY_BANK_NAME?.trim() || dbMap.sepay_bank_name || 'MBBank';
+    dbMap.sepay_bank_name || process.env.SEPAY_BANK_NAME?.trim() || 'MBBank';
   const baseUrl = (
-    process.env.SEPAY_BASE_URL?.trim() ||
     dbMap.sepay_base_url ||
+    process.env.SEPAY_BASE_URL?.trim() ||
     'https://my.sepay.vn/userapi'
   ).replace(/\/+$/, '');
-  const apiToken = process.env.SEPAY_API_TOKEN?.trim() || dbMap.sepay_api_token || '';
+  const apiToken =
+    normalizeSePayToken(dbMap.sepay_api_token) ||
+    normalizeSePayToken(process.env.SEPAY_API_TOKEN) ||
+    '';
 
   let accountName = dbMap.sepay_account_name || '';
   if (!accountName) {
@@ -105,9 +123,16 @@ export async function handleCapNhatSePayCauHinh(req: Request) {
     ['sepay_base_url', body.base_url !== undefined ? String(body.base_url).trim() : undefined],
   ];
 
-  // Only update token when admin enters a new non-empty value
+  // Only update token when admin enters a valid non-empty value (ignore Chrome password autofill)
   if (body.api_token && String(body.api_token).trim() !== '') {
-    entries.push(['sepay_api_token', String(body.api_token).trim()]);
+    const cleanToken = normalizeSePayToken(String(body.api_token));
+    if (!cleanToken) {
+      return jsonError(
+        'SePay API Token không hợp lệ (có thể trình duyệt đã tự điền nhầm mật khẩu acc). Vui lòng để trống hoặc dán đúng Token từ my.sepay.vn!',
+        422,
+      );
+    }
+    entries.push(['sepay_api_token', cleanToken]);
   }
 
   for (const [khoa, giaTri] of entries) {

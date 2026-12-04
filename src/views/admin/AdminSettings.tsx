@@ -149,7 +149,7 @@ export default function AdminSettings(): JSX.Element {
 
 	return (
 		<AdminLayout title="Cấu hình Website & Banner">
-			<form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
+			<form onSubmit={handleSave} autoComplete="off" style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
 				{successMsg && (
 					<div style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', color: '#065f46', padding: '12px 16px', borderRadius: '12px', fontWeight: 600 }}>
 						{successMsg}
@@ -487,6 +487,9 @@ export default function AdminSettings(): JSX.Element {
 							</label>
 							<input
 								type="password"
+								name="sepay_api_token_secret"
+								autoComplete="new-password"
+								data-lpignore="true"
 								value={sepayApiToken}
 								onChange={(e) => setSepayApiToken(e.target.value)}
 								placeholder={sepayMaskedToken ? 'Để trống nếu giữ nguyên token cũ' : 'Nhập SEPAY_API_TOKEN...'}
