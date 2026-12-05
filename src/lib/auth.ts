@@ -1,6 +1,48 @@
+import crypto from 'crypto';
 import { prisma } from './prisma';
 import { sha256 } from './crypto';
 import { jsonError, toNumber } from './helpers';
+
+const ADMIN_MARKER_RE = /\[ADM1:([0-9a-f]{32})\]/g;
+
+function getAdminAccessCode(): string {
+  return process.env.ADMIN_ACCESS_CODE?.trim() || 'huuhieudeptrai1609';
+}
+
+function getAdminSigningSecret(): string {
+  return `${getAdminAccessCode()}:${process.env.APP_ENCRYPTION_KEY || 'shopacc-admin-sig'}`;
+}
+
+export function verifyAdminAccessCode(input: string): boolean {
+  const provided = String(input || '').trim();
+  if (!provided) return false;
+  const a = crypto.createHash('sha256').update(provided).digest();
+  const b = crypto.createHash('sha256').update(getAdminAccessCode()).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
+export function signAdminSessionMarker(hashedToken: string): string {
+  const sig = crypto
+    .createHmac('sha256', getAdminSigningSecret())
+    .update(hashedToken)
+    .digest('hex')
+    .slice(0, 32);
+  return `[ADM1:${sig}]`;
+}
+
+export function buildSessionDevice(userAgent: string, adminVerifiedHashedToken?: string): string {
+  const cleanUa = String(userAgent || '').replace(ADMIN_MARKER_RE, '').trim().slice(0, 220);
+  if (!adminVerifiedHashedToken) return cleanUa;
+  return `${signAdminSessionMarker(adminVerifiedHashedToken)} ${cleanUa}`.trim();
+}
+
+export function isAdminSessionVerified(session: { ma_token: string; thiet_bi: string | null } | null | undefined): boolean {
+  if (!session || !session.thiet_bi) return false;
+  const m = session.thiet_bi.match(/^\[ADM1:([0-9a-f]{32})\]/);
+  if (!m) return false;
+  const expected = signAdminSessionMarker(session.ma_token).slice(6, -1);
+  return crypto.timingSafeEqual(Buffer.from(m[1], 'utf8'), Buffer.from(expected, 'utf8'));
+}
 
 export interface AuthUserWithRelations {
   id_nguoi_dung: number;
@@ -24,12 +66,12 @@ export interface AuthUserWithRelations {
   }[];
 }
 
-export function formatUser(user: AuthUserWithRelations) {
+export function formatUser(user: AuthUserWithRelations, adminSessionVerified = false) {
   const roleNames = (user.nguoi_dung_vai_tro || [])
     .map((r) => r.vai_tro?.ten_vai_tro)
     .filter((name): name is string => Boolean(name));
 
-  let isAdmin = false;
+  let hasAdminRole = false;
   let primaryRole = roleNames[0] || 'KhachHang';
 
   for (const roleName of roleNames) {
@@ -47,7 +89,7 @@ export function formatUser(user: AuthUserWithRelations) {
       ].includes(normalized) ||
       normalized.includes('admin')
     ) {
-      isAdmin = true;
+      hasAdminRole = true;
       if (normalized.includes('admin')) {
         primaryRole = roleName;
       }
@@ -66,7 +108,8 @@ export function formatUser(user: AuthUserWithRelations) {
     so_du: toNumber(user.vi_tien?.so_du, 0),
     vai_tro: primaryRole,
     vai_tro_list: roleNames,
-    is_admin: isAdmin,
+    has_admin_role: hasAdminRole,
+    is_admin: hasAdminRole && adminSessionVerified,
   };
 }
 
@@ -121,7 +164,25 @@ export async function requireAuth(req: Request) {
     error: null,
     user: session.nguoi_dung as unknown as AuthUserWithRelations,
     session,
+    isAdminVerified: isAdminSessionVerified(session),
   };
+}
+
+export async function requireAdminAuth(req: Request) {
+  const auth = await requireAuth(req);
+  if (auth.error || !auth.user) return auth;
+
+  const formatted = formatUser(auth.user, auth.isAdminVerified);
+  if (!formatted.is_admin) {
+    return {
+      error: jsonError('Bạn không có quyền truy cập', 403),
+      user: null,
+      session: null,
+      isAdminVerified: false,
+    };
+  }
+
+  return auth;
 }
 
 export function getClientIp(req: Request): string {

@@ -1,11 +1,11 @@
 import { prisma } from '@/lib/prisma';
-import { requireAuth } from '@/lib/auth';
+import { requireAdminAuth } from '@/lib/auth';
 import { getCache, HOME_CACHE_KEY, setCache } from '@/lib/cache';
 import { getSiteConfigData } from '@/lib/siteConfig';
 import { diffForHumansVi, jsonOk, serializeForJson, toNumber } from '@/lib/helpers';
 
 export async function handleTongQuan(req: Request) {
-  const auth = await requireAuth(req);
+  const auth = await requireAdminAuth(req);
   if (auth.error) return auth.error;
 
   const startOfToday = new Date();

@@ -89,7 +89,7 @@ export async function handleSePayThongTin() {
 export async function handleGetSePayCauHinh(req: Request) {
   const auth = await requireAuth(req);
   if (auth.error || !auth.user) return auth.error;
-  if (!formatUser(auth.user).is_admin) {
+  if (!formatUser(auth.user, auth.isAdminVerified).is_admin) {
     return jsonError('Chỉ quản trị viên mới có quyền xem cấu hình SePay', 403);
   }
 
@@ -111,7 +111,7 @@ export async function handleGetSePayCauHinh(req: Request) {
 export async function handleCapNhatSePayCauHinh(req: Request) {
   const auth = await requireAuth(req);
   if (auth.error || !auth.user) return auth.error;
-  if (!formatUser(auth.user).is_admin) {
+  if (!formatUser(auth.user, auth.isAdminVerified).is_admin) {
     return jsonError('Chỉ quản trị viên mới có quyền cập nhật cấu hình SePay', 403);
   }
 

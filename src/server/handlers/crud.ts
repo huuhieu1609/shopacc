@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma';
-import { requireAuth } from '@/lib/auth';
+import { requireAdminAuth, requireAuth } from '@/lib/auth';
 import { forgetCache, HOME_CACHE_KEY } from '@/lib/cache';
 import { encryptString, hashPassword } from '@/lib/crypto';
 import {
@@ -567,6 +567,8 @@ export function isCrudResource(resource: string): boolean {
   return resource in RESOURCE_MAP;
 }
 
+const PUBLIC_CATALOG_RESOURCES = new Set(['tro-choi', 'danh-muc', 'san-pham']);
+
 export async function handleCrudRequest(req: Request, resource: string, action?: string) {
   const cfg = RESOURCE_MAP[resource];
   if (!cfg) {
@@ -580,6 +582,10 @@ export async function handleCrudRequest(req: Request, resource: string, action?:
   try {
     // 1. INDEX: GET /api/{resource}
     if (!action && method === 'GET') {
+      if (!PUBLIC_CATALOG_RESOURCES.has(resource)) {
+        const adminAuth = await requireAdminAuth(req);
+        if (adminAuth.error) return adminAuth.error;
+      }
       const isAll = url.searchParams.get('all') === '1' || url.searchParams.get('all') === 'true';
       const orderBy = { [cfg.primaryKey]: 'desc' };
       const indexInclude = cfg.listInclude ?? cfg.include;
@@ -619,6 +625,10 @@ export async function handleCrudRequest(req: Request, resource: string, action?:
 
     // 2. SHOW: GET|POST /api/{resource}/chi-tiet
     if (action === 'chi-tiet' && (method === 'GET' || method === 'POST')) {
+      if (!PUBLIC_CATALOG_RESOURCES.has(resource)) {
+        const adminAuth = await requireAdminAuth(req);
+        if (adminAuth.error) return adminAuth.error;
+      }
       const body = method === 'POST' ? await parseJsonBody(req) : {};
       const recordId = toInt(body[cfg.primaryKey] ?? url.searchParams.get(cfg.primaryKey));
       if (!recordId) {
@@ -636,15 +646,22 @@ export async function handleCrudRequest(req: Request, resource: string, action?:
       return jsonOk(normalizeRecordOutput(resource, item), `Lấy chi tiết ${cfg.label} thành công`);
     }
 
-    // Mutations require authentication
-    const auth = await requireAuth(req);
-    if (auth.error) return auth.error;
+    // Mutations require admin auth (except logged-in customers creating a pending deposit)
+    const isCustomerDepositCreate =
+      resource === 'nap-tien' &&
+      ((!action && method === 'POST') || (action === 'them' && method === 'POST'));
+    const auth = isCustomerDepositCreate ? await requireAuth(req) : await requireAdminAuth(req);
+    if (auth.error || !auth.user) return auth.error;
 
     const body = await parseJsonBody(req);
 
     // 3. STORE: POST /api/{resource} or POST /api/{resource}/them
     if ((!action && method === 'POST') || (action === 'them' && method === 'POST')) {
       const data = buildPayload(cfg, body, false);
+      if (isCustomerDepositCreate && !auth.isAdminVerified) {
+        data.id_nguoi_dung = auth.user.id_nguoi_dung;
+        data.trang_thai = 'cho_xu_ly';
+      }
 
       // Resource-specific create hooks
       if (resource === 'tro-choi') {

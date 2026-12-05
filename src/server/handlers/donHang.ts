@@ -267,7 +267,7 @@ export async function handleChiTietDonHangCuaToi(req: Request) {
     return jsonError('Không tìm thấy đơn hàng', 404);
   }
 
-  const formattedUser = formatUser(auth.user);
+  const formattedUser = formatUser(auth.user, auth.isAdminVerified);
   if (!formattedUser.is_admin && order.id_nguoi_dung !== auth.user.id_nguoi_dung) {
     return jsonError('Bạn không có quyền xem đơn hàng này', 403);
   }

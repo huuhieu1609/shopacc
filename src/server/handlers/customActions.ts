@@ -1,12 +1,12 @@
 import { prisma } from '@/lib/prisma';
-import { requireAuth } from '@/lib/auth';
+import { requireAdminAuth, requireAuth } from '@/lib/auth';
 import { forgetCache, HOME_CACHE_KEY } from '@/lib/cache';
 import { encryptString } from '@/lib/crypto';
 import { formatCodeTimestamp, jsonError, jsonOk, parseJsonBody, slugify, toInt, toNumber } from '@/lib/helpers';
 import { syncSanPhamStockAndStatus } from './stockSync';
 
 export async function handleTaiKhoanGameBulk(req: Request) {
-  const auth = await requireAuth(req);
+  const auth = await requireAdminAuth(req);
   if (auth.error) return auth.error;
 
   const body = await parseJsonBody(req);
@@ -192,7 +192,7 @@ export async function handleNapTienCuaToi(req: Request) {
 }
 
 export async function handleViTienDieuChinh(req: Request) {
-  const auth = await requireAuth(req);
+  const auth = await requireAdminAuth(req);
   if (auth.error) return auth.error;
 
   const body = await parseJsonBody(req);
@@ -248,7 +248,7 @@ export async function handleViTienDieuChinh(req: Request) {
 }
 
 export async function handleVaiTroGanQuyen(req: Request) {
-  const auth = await requireAuth(req);
+  const auth = await requireAdminAuth(req);
   if (auth.error) return auth.error;
 
   const body = await parseJsonBody(req);
@@ -280,7 +280,7 @@ export async function handleVaiTroGanQuyen(req: Request) {
 }
 
 export async function handleNguoiDungGanVaiTro(req: Request) {
-  const auth = await requireAuth(req);
+  const auth = await requireAdminAuth(req);
   if (auth.error) return auth.error;
 
   const body = await parseJsonBody(req);

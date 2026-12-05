@@ -10,6 +10,7 @@ import { apiRequest } from '../../services/api';
 export default function AdminLogin(): JSX.Element {
 	const [tenDangNhap, setTenDangNhap] = useState('');
 	const [matKhau, setMatKhau] = useState('');
+	const [maAdmin, setMaAdmin] = useState('');
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState('');
 	const { hydrated, isAuthenticated, isAdmin, login } = useAuth();
@@ -28,11 +29,12 @@ export default function AdminLogin(): JSX.Element {
 		setLoading(true);
 
 		try {
-			const res = await apiRequest<{ token: string; user: UserProfile }>('/auth/dang-nhap', {
+			const res = await apiRequest<{ token: string; user: UserProfile }>('/auth/admin-dang-nhap', {
 				method: 'POST',
 				body: JSON.stringify({
 					ten_dang_nhap: tenDangNhap.trim(),
 					mat_khau: matKhau,
+					ma_admin: maAdmin.trim(),
 				}),
 			});
 
@@ -140,6 +142,30 @@ export default function AdminLogin(): JSX.Element {
 							placeholder="Nhập mật khẩu"
 							value={matKhau}
 							onChange={(e) => setMatKhau(e.target.value)}
+							style={{
+								width: '100%',
+								padding: '11px 14px',
+								borderRadius: '10px',
+								border: '1.5px solid var(--border)',
+								fontSize: '0.94rem',
+								outline: 'none',
+								boxSizing: 'border-box',
+							}}
+						/>
+					</div>
+
+					<div>
+						<label style={{ display: 'block', fontWeight: 700, fontSize: '0.85rem', marginBottom: '6px', color: 'var(--text)' }}>
+							Mã Admin
+						</label>
+						<input
+							type="password"
+							name="admin_access_code"
+							autoComplete="off"
+							required
+							placeholder="Nhập mã bảo mật Admin"
+							value={maAdmin}
+							onChange={(e) => setMaAdmin(e.target.value)}
 							style={{
 								width: '100%',
 								padding: '11px 14px',

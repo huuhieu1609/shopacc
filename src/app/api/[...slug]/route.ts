@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { prisma, resolveDatabaseUrl } from '@/lib/prisma';
 import { jsonError, jsonOk } from '@/lib/helpers';
-import { handleDangKy, handleDangNhap, handleDangXuat, handleThongTin } from '@/server/handlers/auth';
+import { handleAdminDangNhap, handleDangKy, handleDangNhap, handleDangXuat, handleThongTin } from '@/server/handlers/auth';
 import { handleCapNhatCauHinh, handleGetCauHinh, handleUploadAnh } from '@/server/handlers/cauHinh';
 import { handleDuLieuTrangChu, handleTongQuan } from '@/server/handlers/thongKe';
 import {
@@ -50,6 +50,7 @@ async function routeApi(req: NextRequest, context: { params: Promise<{ slug: str
 
     // Auth routes
     if (path === 'auth/dang-nhap' && method === 'POST') return await handleDangNhap(req);
+    if (path === 'auth/admin-dang-nhap' && method === 'POST') return await handleAdminDangNhap(req);
     if (path === 'auth/dang-ky' && method === 'POST') return await handleDangKy(req);
     if (path === 'auth/dang-xuat' && method === 'POST') return await handleDangXuat(req);
     if (path === 'auth/thong-tin' && method === 'GET') return await handleThongTin(req);

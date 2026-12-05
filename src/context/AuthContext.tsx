@@ -17,25 +17,7 @@ export interface UserProfile {
 }
 
 export function isUserAdmin(user: UserProfile | null): boolean {
-	if (!user) return false;
-	if (user.is_admin === true) return true;
-	const roles = [
-		...(Array.isArray(user.vai_tro_list) ? user.vai_tro_list : []),
-		...(user.vai_tro ? [user.vai_tro] : []),
-	];
-	return roles.some((role) => {
-		const norm = role.trim().toLowerCase();
-		return (
-			norm === 'admin' ||
-			norm === 'administrator' ||
-			norm === 'nhanvien' ||
-			norm === 'nhan_vien' ||
-			norm === 'quan_tri' ||
-			norm === 'quản trị' ||
-			norm === 'staff' ||
-			norm.includes('admin')
-		);
-	});
+	return Boolean(user?.is_admin === true);
 }
 
 interface AuthContextValue {

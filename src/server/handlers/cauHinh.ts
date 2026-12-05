@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma';
-import { requireAuth } from '@/lib/auth';
+import { requireAdminAuth } from '@/lib/auth';
 import { forgetCache, HOME_CACHE_KEY, SITE_CONFIG_CACHE_KEY } from '@/lib/cache';
 import { getSiteConfigData } from '@/lib/siteConfig';
 import { jsonError, jsonOk, parseJsonBody } from '@/lib/helpers';
@@ -10,7 +10,7 @@ export async function handleGetCauHinh() {
 }
 
 export async function handleCapNhatCauHinh(req: Request) {
-  const auth = await requireAuth(req);
+  const auth = await requireAdminAuth(req);
   if (auth.error) return auth.error;
 
   const body = await parseJsonBody(req);
@@ -41,7 +41,7 @@ export async function handleCapNhatCauHinh(req: Request) {
 }
 
 export async function handleUploadAnh(req: Request) {
-  const auth = await requireAuth(req);
+  const auth = await requireAdminAuth(req);
   if (auth.error) return auth.error;
 
   try {

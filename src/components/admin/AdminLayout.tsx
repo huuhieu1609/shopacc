@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { NavLink } from '../NavLink';
@@ -29,21 +29,22 @@ const ADMIN_NAV = [
 export function AdminLayout({ title, children }: AdminLayoutProps): JSX.Element {
 	const { user, hydrated, isAuthenticated, isAdmin, logout, refreshUser } = useAuth();
 	const [checkingRole, setCheckingRole] = useState(false);
+	const checkedOnceRef = useRef(false);
 	const router = useRouter();
 
 	useEffect(() => {
 		if (!hydrated) return;
-		if (!isAuthenticated || !user) {
-			router.replace('/admin/login');
+		if (!isAuthenticated || !user || isAdmin) {
 			return;
 		}
-		if (isAuthenticated && !isAdmin) {
+		if (!checkedOnceRef.current) {
+			checkedOnceRef.current = true;
 			setCheckingRole(true);
 			refreshUser().finally(() => setCheckingRole(false));
 		}
-	}, [hydrated, isAuthenticated, user, isAdmin, refreshUser, router]);
+	}, [hydrated, isAuthenticated, user, isAdmin, refreshUser]);
 
-	if (!hydrated || !isAuthenticated || !user) {
+	if (!hydrated || (isAuthenticated && !isAdmin && checkingRole)) {
 		return (
 			<div
 				style={{
@@ -61,7 +62,7 @@ export function AdminLayout({ title, children }: AdminLayoutProps): JSX.Element 
 		);
 	}
 
-	if (!isAdmin) {
+	if (!isAuthenticated || !user || !isAdmin) {
 		return (
 			<div
 				style={{
@@ -78,7 +79,7 @@ export function AdminLayout({ title, children }: AdminLayoutProps): JSX.Element 
 						background: '#ffffff',
 						borderRadius: '18px',
 						border: '1px solid var(--border)',
-						borderTop: '4px solid var(--primary)',
+						borderTop: '4px solid #dc2626',
 						padding: '32px',
 						maxWidth: '460px',
 						width: '100%',
@@ -86,50 +87,27 @@ export function AdminLayout({ title, children }: AdminLayoutProps): JSX.Element 
 						boxShadow: '0 14px 36px rgba(0,0,0,0.08)',
 					}}
 				>
-					<h2 style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--text)', marginBottom: '10px' }}>
-						{checkingRole ? 'Đang kiểm tra quyền quản trị...' : 'Không có quyền truy cập Admin'}
+					<h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#b91c1c', marginBottom: '10px' }}>
+						Bạn không có quyền truy cập
 					</h2>
-					<p style={{ fontSize: '0.9rem', color: 'var(--text-light)', marginBottom: '22px' }}>
-						{checkingRole
-							? 'Vui lòng chờ giây lát để đồng bộ vai trò mới nhất của tài khoản.'
-							: `Tài khoản "${user.ten_dang_nhap}" hiện có vai trò ${user.vai_tro ?? 'KhachHang'} và chưa được cấp quyền truy cập trang quản trị.`}
+					<p style={{ fontSize: '0.92rem', color: 'var(--text-light)', marginBottom: '22px' }}>
+						Khu vực này chỉ dành cho Quản trị viên được xác thực. Vui lòng quay lại trang chủ.
 					</p>
-					{!checkingRole && (
-						<div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
-							<Link
-								href="/"
-								style={{
-									padding: '10px 18px',
-									borderRadius: '10px',
-									border: '1px solid var(--border)',
-									background: '#fff',
-									color: 'var(--text)',
-									fontWeight: 700,
-									textDecoration: 'none',
-								}}
-							>
-								Về trang chủ
-							</Link>
-							<button
-								type="button"
-								onClick={() => {
-									logout();
-									router.push('/admin/login');
-								}}
-								style={{
-									padding: '10px 18px',
-									borderRadius: '10px',
-									border: 'none',
-									background: 'var(--gradient-primary)',
-									color: '#fff',
-									fontWeight: 700,
-									cursor: 'pointer',
-								}}
-							>
-								Đăng nhập tài khoản Admin
-							</button>
-						</div>
-					)}
+					<Link
+						href="/"
+						style={{
+							display: 'inline-block',
+							padding: '10px 22px',
+							borderRadius: '10px',
+							border: 'none',
+							background: 'var(--gradient-primary)',
+							color: '#fff',
+							fontWeight: 700,
+							textDecoration: 'none',
+						}}
+					>
+						Về trang chủ
+					</Link>
 				</div>
 			</div>
 		);
@@ -137,7 +115,7 @@ export function AdminLayout({ title, children }: AdminLayoutProps): JSX.Element 
 
 	const handleLogout = () => {
 		logout();
-		router.push('/admin/login');
+		router.push('/');
 	};
 
 	return (

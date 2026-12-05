@@ -1,5 +1,11 @@
 import { prisma } from '@/lib/prisma';
-import { formatUser, getClientIp, requireAuth } from '@/lib/auth';
+import {
+  buildSessionDevice,
+  formatUser,
+  getClientIp,
+  requireAuth,
+  verifyAdminAccessCode,
+} from '@/lib/auth';
 import { generateRandomToken, hashPassword, sha256, verifyPassword } from '@/lib/crypto';
 import { jsonError, jsonOk, parseJsonBody } from '@/lib/helpers';
 
@@ -42,7 +48,7 @@ export async function handleDangNhap(req: Request) {
       id_nguoi_dung: user.id_nguoi_dung,
       ma_token: sha256(plainToken),
       dia_chi_ip: getClientIp(req),
-      thiet_bi: req.headers.get('user-agent') || '',
+      thiet_bi: buildSessionDevice(req.headers.get('user-agent') || ''),
       het_han_luc: expiresAt,
       ngay_tao: now,
     },
@@ -51,9 +57,77 @@ export async function handleDangNhap(req: Request) {
   return jsonOk(
     {
       token: plainToken,
-      user: formatUser(user),
+      user: formatUser(user, false),
     },
     'Đăng nhập thành công',
+  );
+}
+
+export async function handleAdminDangNhap(req: Request) {
+  const body = await parseJsonBody(req);
+  const login = String(body.ten_dang_nhap || '').trim();
+  const matKhau = String(body.mat_khau || '');
+  const maAdmin = String(body.ma_admin || '');
+
+  if (!login || !matKhau || !maAdmin.trim()) {
+    return jsonError('Vui lòng nhập đầy đủ tài khoản, mật khẩu và Mã Admin', 422);
+  }
+
+  const user = await prisma.nguoiDung.findFirst({
+    where: {
+      OR: [{ ten_dang_nhap: login }, { email: login }],
+    },
+    include: {
+      ho_so: true,
+      vi_tien: true,
+      nguoi_dung_vai_tro: {
+        include: { vai_tro: true },
+      },
+    },
+  });
+
+  const passwordValid = user ? await verifyPassword(matKhau, user.mat_khau) : false;
+  const codeValid = verifyAdminAccessCode(maAdmin);
+
+  if (!user || !passwordValid) {
+    return jsonError('Tên đăng nhập hoặc mật khẩu không chính xác', 401);
+  }
+
+  if (!codeValid) {
+    return jsonError('Mã Admin không chính xác. Không thể đăng nhập vào trang quản trị!', 403);
+  }
+
+  if (user.trang_thai === 'bi_khoa') {
+    return jsonError('Tài khoản của bạn đã bị khóa', 403);
+  }
+
+  const formattedAdmin = formatUser(user, true);
+  if (!formattedAdmin.is_admin) {
+    return jsonError('Tài khoản này chưa được cấp quyền Quản trị (Admin).', 403);
+  }
+
+  const plainToken = generateRandomToken(30);
+  const hashedToken = sha256(plainToken);
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+
+  await prisma.phienDangNhap.create({
+    data: {
+      id_nguoi_dung: user.id_nguoi_dung,
+      ma_token: hashedToken,
+      dia_chi_ip: getClientIp(req),
+      thiet_bi: buildSessionDevice(req.headers.get('user-agent') || '', hashedToken),
+      het_han_luc: expiresAt,
+      ngay_tao: now,
+    },
+  });
+
+  return jsonOk(
+    {
+      token: plainToken,
+      user: formattedAdmin,
+    },
+    'Đăng nhập quản trị thành công',
   );
 }
 
@@ -144,7 +218,7 @@ export async function handleDangKy(req: Request) {
         id_nguoi_dung: created.id_nguoi_dung,
         ma_token: sha256(plainToken),
         dia_chi_ip: ip,
-        thiet_bi: ua,
+        thiet_bi: buildSessionDevice(ua),
         het_han_luc: expiresAt,
         ngay_tao: now,
       },
@@ -189,5 +263,5 @@ export async function handleThongTin(req: Request) {
   const auth = await requireAuth(req);
   if (auth.error || !auth.user) return auth.error;
 
-  return jsonOk(formatUser(auth.user), 'Lấy thông tin người dùng thành công');
+  return jsonOk(formatUser(auth.user, auth.isAdminVerified), 'Lấy thông tin người dùng thành công');
 }
