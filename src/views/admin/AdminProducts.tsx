@@ -40,6 +40,19 @@ interface SanPhamItem {
 	}[];
 }
 
+interface ProductAccountItem {
+	id_tai_khoan_game: number;
+	id_san_pham: number;
+	ten_dang_nhap_ma_hoa?: string;
+	mat_khau_ma_hoa?: string;
+	tai_khoan_giai_ma?: string;
+	mat_khau_giai_ma?: string;
+	gia_nhap?: number;
+	ghi_chu?: string | null;
+	trang_thai: string;
+	ngay_tao?: string;
+}
+
 const PREVIEW_BADGE_COLORS = ['#111827', '#2e4374', '#5b0888', '#004225', '#d97706', '#0f766e'];
 
 export default function AdminProducts(): JSX.Element {
@@ -64,6 +77,19 @@ export default function AdminProducts(): JSX.Element {
 	const [uploadingImg, setUploadingImg] = useState(false);
 	const [trangThai, setTrangThai] = useState<'dang_ban' | 'ngung_ban'>('dang_ban');
 	const [saving, setSaving] = useState(false);
+
+	// Quản lý danh sách tài khoản thuộc sản phẩm đang chỉnh sửa
+	const [productAccounts, setProductAccounts] = useState<ProductAccountItem[]>([]);
+	const [loadingAccounts, setLoadingAccounts] = useState(false);
+	const [accountSearch, setAccountSearch] = useState('');
+	const [accountStatusFilter, setAccountStatusFilter] = useState<'all' | 'trong_kho' | 'da_ban'>('all');
+	const [showAddAccounts, setShowAddAccounts] = useState(false);
+	const [bulkAccountText, setBulkAccountText] = useState('');
+	const [bulkGiaNhap, setBulkGiaNhap] = useState<number>(0);
+	const [addingAccounts, setAddingAccounts] = useState(false);
+	const [deletingAccountId, setDeletingAccountId] = useState<number | null>(null);
+	const [deletingSoldAccounts, setDeletingSoldAccounts] = useState(false);
+
 	const toast = useToast();
 
 	const fetchData = useCallback(async () => {
@@ -93,6 +119,28 @@ export default function AdminProducts(): JSX.Element {
 		fetchData();
 	}, [fetchData]);
 
+	const loadProductAccounts = useCallback(async (productId: number, syncProductState = false) => {
+		setLoadingAccounts(true);
+		try {
+			const res = await apiRequest<ProductAccountItem[]>(
+				`/tai-khoan-game?id_san_pham=${productId}&all=1`,
+			);
+			const rows = Array.isArray(res.data) ? res.data : [];
+			setProductAccounts(rows);
+			if (syncProductState) {
+				const inStock = rows.filter((r) => r.trang_thai === 'trong_kho').length;
+				setSoLuongTon(inStock);
+				setProducts((prev) =>
+					prev.map((p) => (p.id_san_pham === productId ? { ...p, so_luong_ton: inStock } : p)),
+				);
+			}
+		} catch (err) {
+			toast.error(err instanceof Error ? err.message : 'Không thể tải danh sách tài khoản của sản phẩm');
+		} finally {
+			setLoadingAccounts(false);
+		}
+	}, [toast]);
+
 	const openCreate = () => {
 		setEditingRow(null);
 		setIdTroChoi(games[0]?.id_tro_choi ?? 0);
@@ -105,6 +153,11 @@ export default function AdminProducts(): JSX.Element {
 		setMoTa('');
 		setDuongDanAnh('');
 		setTrangThai('dang_ban');
+		setProductAccounts([]);
+		setShowAddAccounts(false);
+		setBulkAccountText('');
+		setAccountSearch('');
+		setAccountStatusFilter('all');
 		setError('');
 		setModalOpen(true);
 	};
@@ -131,8 +184,111 @@ export default function AdminProducts(): JSX.Element {
 			'';
 		setDuongDanAnh(currentImg);
 		setTrangThai(row.trang_thai === 'dang_ban' ? 'dang_ban' : 'ngung_ban');
+		setProductAccounts([]);
+		setShowAddAccounts(false);
+		setBulkAccountText('');
+		setBulkGiaNhap(0);
+		setAccountSearch('');
+		setAccountStatusFilter('all');
 		setError('');
 		setModalOpen(true);
+		void loadProductAccounts(row.id_san_pham, false);
+	};
+
+	const handleImportTxtToProduct = async (file: File | undefined) => {
+		if (!file) return;
+		try {
+			const text = await file.text();
+			const cleanLines = text
+				.split(/\r?\n/)
+				.map((l) => l.trim())
+				.filter((l) => l.includes('|'));
+			if (cleanLines.length === 0) {
+				toast.error('File .txt không có dòng nào đúng định dạng taikhoan|matkhau');
+				return;
+			}
+			setBulkAccountText((prev) => (prev.trim() ? `${prev.trim()}\n${cleanLines.join('\n')}` : cleanLines.join('\n')));
+			toast.success(`Đã nạp ${cleanLines.length} tài khoản từ file ${file.name}`);
+		} catch {
+			toast.error('Không thể đọc file .txt');
+		}
+	};
+
+	const handleAddAccountsToProduct = async () => {
+		if (!editingRow) return;
+		if (!bulkAccountText.trim()) {
+			toast.error('Vui lòng nhập danh sách tài khoản theo dạng taikhoan|matkhau');
+			return;
+		}
+		setAddingAccounts(true);
+		try {
+			const res = await apiRequest('/tai-khoan-game/them-nhieu', {
+				method: 'POST',
+				body: JSON.stringify({
+					id_san_pham: editingRow.id_san_pham,
+					danh_sach_tai_khoan: bulkAccountText,
+					gia_nhap: bulkGiaNhap,
+					trang_thai: 'trong_kho',
+				}),
+			});
+			clearHomeCache();
+			setBulkAccountText('');
+			setShowAddAccounts(false);
+			toast.success(res.message || 'Đã thêm tài khoản vào sản phẩm');
+			await loadProductAccounts(editingRow.id_san_pham, true);
+			await fetchData();
+		} catch (err) {
+			toast.error(err instanceof Error ? err.message : 'Thêm tài khoản thất bại');
+		} finally {
+			setAddingAccounts(false);
+		}
+	};
+
+	const handleDeleteProductAccount = async (acc: ProductAccountItem) => {
+		if (!editingRow) return;
+		const displayAcc = acc.tai_khoan_giai_ma || `#${acc.id_tai_khoan_game}`;
+		if (!window.confirm(`Bạn có chắc chắn muốn xóa tài khoản "${displayAcc}" khỏi sản phẩm này?`)) return;
+		setDeletingAccountId(acc.id_tai_khoan_game);
+		try {
+			await apiRequest('/tai-khoan-game/xoa', {
+				method: 'POST',
+				body: JSON.stringify({ id_tai_khoan_game: acc.id_tai_khoan_game }),
+			});
+			clearHomeCache();
+			toast.success(`Đã xóa tài khoản #${acc.id_tai_khoan_game}`);
+			await loadProductAccounts(editingRow.id_san_pham, true);
+			await fetchData();
+		} catch (err) {
+			toast.error(err instanceof Error ? err.message : 'Xóa tài khoản thất bại');
+		} finally {
+			setDeletingAccountId(null);
+		}
+	};
+
+	const handleDeleteSoldProductAccounts = async () => {
+		if (!editingRow) return;
+		const soldIds = productAccounts
+			.filter((a) => a.trang_thai === 'da_ban')
+			.map((a) => a.id_tai_khoan_game);
+		if (soldIds.length === 0) return;
+		if (!window.confirm(`Xóa ${soldIds.length} tài khoản đã bán khỏi sản phẩm này? (Đơn hàng của khách vẫn được giữ nguyên)`)) {
+			return;
+		}
+		setDeletingSoldAccounts(true);
+		try {
+			const res = await apiRequest('/tai-khoan-game/xoa-da-ban', {
+				method: 'POST',
+				body: JSON.stringify({ ids: soldIds }),
+			});
+			clearHomeCache();
+			toast.success(res.message || `Đã xóa ${soldIds.length} tài khoản đã bán`);
+			await loadProductAccounts(editingRow.id_san_pham, true);
+			await fetchData();
+		} catch (err) {
+			toast.error(err instanceof Error ? err.message : 'Xóa tài khoản đã bán thất bại');
+		} finally {
+			setDeletingSoldAccounts(false);
+		}
 	};
 
 	const handleUploadProductImg = async (file: File | undefined) => {
@@ -449,7 +605,7 @@ export default function AdminProducts(): JSX.Element {
 							background: '#ffffff',
 							borderRadius: '16px',
 							width: '100%',
-							maxWidth: '580px',
+							maxWidth: editingRow ? '780px' : '580px',
 							maxHeight: '92vh',
 							overflowY: 'auto',
 							padding: '26px',
@@ -699,6 +855,356 @@ export default function AdminProducts(): JSX.Element {
 									<option value="ngung_ban">Tạm tắt</option>
 								</select>
 							</div>
+
+							{/* Danh sách tài khoản thuộc sản phẩm (chỉ hiện khi Sửa sản phẩm) */}
+							{editingRow && (() => {
+								const inStockCount = productAccounts.filter((a) => a.trang_thai === 'trong_kho').length;
+								const soldCount = productAccounts.filter((a) => a.trang_thai === 'da_ban').length;
+								const filteredAccs = productAccounts.filter((a) => {
+									if (accountStatusFilter !== 'all' && a.trang_thai !== accountStatusFilter) {
+										return false;
+									}
+									if (!accountSearch.trim()) return true;
+									const q = accountSearch.trim().toLowerCase();
+									const line = `${a.id_tai_khoan_game} ${a.tai_khoan_giai_ma || ''} ${a.mat_khau_giai_ma || ''}`.toLowerCase();
+									return line.includes(q);
+								});
+
+								return (
+									<div
+										style={{
+											background: '#fffaf5',
+											border: '1.5px solid var(--border)',
+											borderRadius: '14px',
+											padding: '16px',
+											marginTop: '4px',
+										}}
+									>
+										<div
+											style={{
+												display: 'flex',
+												justifyContent: 'space-between',
+												alignItems: 'center',
+												flexWrap: 'wrap',
+												gap: '10px',
+												marginBottom: '12px',
+											}}
+										>
+											<div>
+												<div style={{ fontWeight: 800, fontSize: '0.95rem', color: 'var(--text)' }}>
+													Danh sách tài khoản trong sản phẩm ({productAccounts.length})
+												</div>
+												<div style={{ fontSize: '0.78rem', color: 'var(--text-light)', marginTop: '2px' }}>
+													Trong kho: <strong style={{ color: '#065f46' }}>{inStockCount}</strong> • Đã bán:{' '}
+													<strong>{soldCount}</strong>
+												</div>
+											</div>
+
+											<div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+												{soldCount > 0 && (
+													<button
+														type="button"
+														disabled={deletingSoldAccounts}
+														onClick={handleDeleteSoldProductAccounts}
+														style={{
+															padding: '6px 12px',
+															borderRadius: '8px',
+															border: '1px solid #fecaca',
+															background: '#fef2f2',
+															color: '#b91c1c',
+															fontWeight: 700,
+															fontSize: '0.78rem',
+															cursor: deletingSoldAccounts ? 'not-allowed' : 'pointer',
+														}}
+													>
+														{deletingSoldAccounts ? 'Đang xóa...' : `Xóa acc đã bán (${soldCount})`}
+													</button>
+												)}
+												<button
+													type="button"
+													onClick={() => setShowAddAccounts((v) => !v)}
+													style={{
+														padding: '6px 12px',
+														borderRadius: '8px',
+														border: 'none',
+														background: showAddAccounts ? '#64748b' : 'var(--gradient-primary)',
+														color: '#fff',
+														fontWeight: 700,
+														fontSize: '0.8rem',
+														cursor: 'pointer',
+													}}
+												>
+													{showAddAccounts ? 'Đóng khung thêm' : '+ Thêm tài khoản'}
+												</button>
+											</div>
+										</div>
+
+										{/* Khung thêm nhanh tài khoản vào sản phẩm */}
+										{showAddAccounts && (
+											<div
+												style={{
+													background: '#ffffff',
+													border: '1px solid #fed7aa',
+													borderRadius: '10px',
+													padding: '12px',
+													marginBottom: '12px',
+												}}
+											>
+												<div
+													style={{
+														display: 'flex',
+														justifyContent: 'space-between',
+														alignItems: 'center',
+														marginBottom: '6px',
+														flexWrap: 'wrap',
+														gap: '8px',
+													}}
+												>
+													<span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text)' }}>
+														Nhập mỗi dòng 1 acc (taikhoan|matkhau hoặc taikhoan|matkhau|gmail|passgmail)
+													</span>
+													<label
+														style={{
+															padding: '4px 10px',
+															borderRadius: '6px',
+															border: '1px solid var(--primary)',
+															background: '#fff4e6',
+															color: 'var(--primary-dark)',
+															fontWeight: 700,
+															fontSize: '0.76rem',
+															cursor: 'pointer',
+														}}
+													>
+														Chọn file .txt
+														<input
+															type="file"
+															accept=".txt,text/plain"
+															onChange={(e) => {
+																void handleImportTxtToProduct(e.target.files?.[0]);
+																e.target.value = '';
+															}}
+															style={{ display: 'none' }}
+														/>
+													</label>
+												</div>
+
+												<textarea
+													rows={4}
+													placeholder={'acc01|matkhau01\nacc02|matkhau02|mail02@gmail.com|passmail02'}
+													value={bulkAccountText}
+													onChange={(e) => setBulkAccountText(e.target.value)}
+													style={{
+														width: '100%',
+														padding: '8px 10px',
+														borderRadius: '8px',
+														border: '1.5px solid var(--border)',
+														fontFamily: 'monospace',
+														fontSize: '0.82rem',
+														boxSizing: 'border-box',
+													}}
+												/>
+
+												<div
+													style={{
+														display: 'flex',
+														justifyContent: 'space-between',
+														alignItems: 'center',
+														gap: '10px',
+														marginTop: '8px',
+														flexWrap: 'wrap',
+													}}
+												>
+													<div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+														<span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-light)' }}>
+															Giá nhập (VNĐ):
+														</span>
+														<input
+															type="number"
+															value={bulkGiaNhap}
+															onChange={(e) => setBulkGiaNhap(Number(e.target.value))}
+															style={{
+																width: '110px',
+																padding: '5px 8px',
+																borderRadius: '6px',
+																border: '1px solid var(--border)',
+																fontSize: '0.82rem',
+															}}
+														/>
+													</div>
+													<button
+														type="button"
+														disabled={addingAccounts}
+														onClick={handleAddAccountsToProduct}
+														style={{
+															padding: '7px 14px',
+															borderRadius: '8px',
+															border: 'none',
+															background: '#16a34a',
+															color: '#fff',
+															fontWeight: 700,
+															fontSize: '0.82rem',
+															cursor: addingAccounts ? 'not-allowed' : 'pointer',
+														}}
+													>
+														{addingAccounts ? 'Đang thêm...' : 'Thêm vào sản phẩm này'}
+													</button>
+												</div>
+											</div>
+										)}
+
+										{/* Bộ lọc tìm kiếm danh sách acc */}
+										<div
+											style={{
+												display: 'flex',
+												justifyContent: 'space-between',
+												alignItems: 'center',
+												gap: '8px',
+												flexWrap: 'wrap',
+												marginBottom: '10px',
+											}}
+										>
+											<input
+												type="text"
+												placeholder="Tìm tài khoản, mật khẩu, ID..."
+												value={accountSearch}
+												onChange={(e) => setAccountSearch(e.target.value)}
+												style={{
+													flex: '1 1 180px',
+													padding: '7px 10px',
+													borderRadius: '8px',
+													border: '1px solid var(--border)',
+													fontSize: '0.82rem',
+													background: '#fff',
+												}}
+											/>
+											<div style={{ display: 'flex', gap: '5px' }}>
+												{[
+													{ key: 'all', label: `Tất cả (${productAccounts.length})` },
+													{ key: 'trong_kho', label: `Trong kho (${inStockCount})` },
+													{ key: 'da_ban', label: `Đã bán (${soldCount})` },
+												].map((tab) => {
+													const active = accountStatusFilter === tab.key;
+													return (
+														<button
+															key={tab.key}
+															type="button"
+															onClick={() => setAccountStatusFilter(tab.key as typeof accountStatusFilter)}
+															style={{
+																padding: '5px 10px',
+																borderRadius: '7px',
+																border: active ? 'none' : '1px solid var(--border)',
+																background: active ? 'var(--primary)' : '#fff',
+																color: active ? '#fff' : 'var(--text)',
+																fontWeight: 700,
+																fontSize: '0.76rem',
+																cursor: 'pointer',
+															}}
+														>
+															{tab.label}
+														</button>
+													);
+												})}
+											</div>
+										</div>
+
+										{/* Bảng danh sách tài khoản */}
+										<div
+											style={{
+												maxHeight: '260px',
+												overflowY: 'auto',
+												background: '#ffffff',
+												borderRadius: '10px',
+												border: '1px solid var(--border)',
+											}}
+										>
+											{loadingAccounts ? (
+												<div style={{ padding: '20px', textAlign: 'center', fontSize: '0.84rem', color: 'var(--text-light)' }}>
+													Đang tải danh sách tài khoản...
+												</div>
+											) : filteredAccs.length === 0 ? (
+												<div style={{ padding: '20px', textAlign: 'center', fontSize: '0.84rem', color: 'var(--text-light)' }}>
+													Chưa có tài khoản nào phù hợp trong sản phẩm này.
+												</div>
+											) : (
+												<table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+													<thead>
+														<tr style={{ background: '#fff4e6', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
+															<th style={{ padding: '8px 10px', width: '58px' }}>ID</th>
+															<th style={{ padding: '8px 10px' }}>Thông tin tài khoản</th>
+															<th style={{ padding: '8px 10px', width: '92px' }}>Trạng thái</th>
+															<th style={{ padding: '8px 10px', width: '64px', textAlign: 'right' }}>Xóa</th>
+														</tr>
+													</thead>
+													<tbody>
+														{filteredAccs.map((acc) => {
+															const u = acc.tai_khoan_giai_ma || '';
+															const p = acc.mat_khau_giai_ma || '';
+															const fullLine = p ? `${u}|${p}` : u || `#${acc.id_tai_khoan_game}`;
+															const isSold = acc.trang_thai === 'da_ban';
+															const isInStock = acc.trang_thai === 'trong_kho';
+															return (
+																<tr key={acc.id_tai_khoan_game} style={{ borderBottom: '1px solid #f3f4f6' }}>
+																	<td style={{ padding: '7px 10px', fontWeight: 700, color: 'var(--text-light)' }}>
+																		#{acc.id_tai_khoan_game}
+																	</td>
+																	<td
+																		title={fullLine}
+																		style={{
+																			padding: '7px 10px',
+																			fontFamily: 'monospace',
+																			fontSize: '0.8rem',
+																			wordBreak: 'break-all',
+																			color: 'var(--text)',
+																		}}
+																	>
+																		{fullLine}
+																	</td>
+																	<td style={{ padding: '7px 10px', whiteSpace: 'nowrap' }}>
+																		<span
+																			style={{
+																				padding: '3px 8px',
+																				borderRadius: '999px',
+																				fontSize: '0.72rem',
+																				fontWeight: 700,
+																				background: isInStock ? '#dcfce7' : isSold ? '#f1f5f9' : '#fee2e2',
+																				color: isInStock ? '#166534' : isSold ? '#475569' : '#b91c1c',
+																			}}
+																		>
+																			{isInStock ? 'Trong kho' : isSold ? 'Đã bán' : acc.trang_thai}
+																		</span>
+																	</td>
+																	<td style={{ padding: '7px 10px', textAlign: 'right' }}>
+																		<button
+																			type="button"
+																			disabled={deletingAccountId === acc.id_tai_khoan_game}
+																			onClick={() => handleDeleteProductAccount(acc)}
+																			style={{
+																				padding: '4px 10px',
+																				borderRadius: '6px',
+																				border: '1px solid #fecaca',
+																				background: '#fef2f2',
+																				color: '#b91c1c',
+																				fontWeight: 700,
+																				fontSize: '0.76rem',
+																				cursor:
+																					deletingAccountId === acc.id_tai_khoan_game
+																						? 'not-allowed'
+																						: 'pointer',
+																			}}
+																		>
+																			{deletingAccountId === acc.id_tai_khoan_game ? '...' : 'Xóa'}
+																		</button>
+																	</td>
+																</tr>
+															);
+														})}
+													</tbody>
+												</table>
+											)}
+										</div>
+									</div>
+								);
+							})()}
 
 							<div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '8px' }}>
 								<button

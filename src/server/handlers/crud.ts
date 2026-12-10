@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { requireAdminAuth, requireAuth } from '@/lib/auth';
 import { forgetCache, HOME_CACHE_KEY } from '@/lib/cache';
-import { encryptString, hashPassword } from '@/lib/crypto';
+import { encryptString, hashPassword, safeDecrypt } from '@/lib/crypto';
 import {
   formatCodeTimestamp,
   jsonError,
@@ -13,6 +13,7 @@ import {
   toNumber,
 } from '@/lib/helpers';
 import { syncSanPhamStockAndStatus } from './stockSync';
+import { deleteTaiKhoanGamePreservingOrders } from './customActions';
 
 type PrismaDelegate = {
   findMany: (args?: Record<string, unknown>) => Promise<unknown[]>;
@@ -528,6 +529,16 @@ function normalizeRecordOutput(resource: string, item: unknown): unknown {
     }
     return obj;
   }
+  if (resource === 'tai-khoan-game') {
+    const obj = { ...(item as Record<string, unknown>) };
+    obj.tai_khoan_giai_ma = safeDecrypt(
+      typeof obj.ten_dang_nhap_ma_hoa === 'string' ? obj.ten_dang_nhap_ma_hoa : '',
+    );
+    obj.mat_khau_giai_ma = safeDecrypt(
+      typeof obj.mat_khau_ma_hoa === 'string' ? obj.mat_khau_ma_hoa : '',
+    );
+    return obj;
+  }
   return item;
 }
 
@@ -589,9 +600,13 @@ export async function handleCrudRequest(req: Request, resource: string, action?:
       const isAll = url.searchParams.get('all') === '1' || url.searchParams.get('all') === 'true';
       const orderBy = { [cfg.primaryKey]: 'desc' };
       const indexInclude = cfg.listInclude ?? cfg.include;
+      const productFilterId =
+        resource === 'tai-khoan-game' ? toInt(url.searchParams.get('id_san_pham')) : null;
+      const whereClause = productFilterId ? { id_san_pham: productFilterId } : undefined;
 
       if (isAll) {
         const rows = await delegate.findMany({
+          ...(whereClause ? { where: whereClause } : {}),
           ...(indexInclude ? { include: indexInclude } : {}),
           orderBy,
         });
@@ -602,8 +617,9 @@ export async function handleCrudRequest(req: Request, resource: string, action?:
       const perPage = Math.max(1, Math.min(100, Number(url.searchParams.get('per_page') || 15)));
       const page = Math.max(1, Number(url.searchParams.get('page') || 1));
       const [total, rows] = await Promise.all([
-        delegate.count(),
+        delegate.count(whereClause ? { where: whereClause } : undefined),
         delegate.findMany({
+          ...(whereClause ? { where: whereClause } : {}),
           ...(indexInclude ? { include: indexInclude } : {}),
           orderBy,
           skip: (page - 1) * perPage,
@@ -965,12 +981,12 @@ export async function handleCrudRequest(req: Request, resource: string, action?:
         return jsonError(`Không tìm thấy ${cfg.label}`, 404);
       }
 
-      await delegate.delete({
-        where: { [cfg.primaryKey]: recordId },
-      });
-
-      if (resource === 'tai-khoan-game' && existing.id_san_pham) {
-        await syncSanPhamStockAndStatus(Number(existing.id_san_pham));
+      if (resource === 'tai-khoan-game') {
+        await deleteTaiKhoanGamePreservingOrders([recordId]);
+      } else {
+        await delegate.delete({
+          where: { [cfg.primaryKey]: recordId },
+        });
       }
 
       forgetCache(HOME_CACHE_KEY);
