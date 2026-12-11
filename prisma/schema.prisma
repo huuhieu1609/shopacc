@@ -347,12 +347,15 @@ model ChiTietDonHang {
 model TaiKhoanDonHang {
   id_tai_khoan_don_hang Int       @id @default(autoincrement())
   id_chi_tiet_don_hang  Int
-  id_tai_khoan_game     Int       @unique
+  id_tai_khoan_game     Int?      @unique
+  ten_dang_nhap_ma_hoa  String?
+  mat_khau_ma_hoa       String?
+  ghi_chu               String?
   gia_ban               Decimal   @db.Decimal(15, 2)
   ngay_tao              DateTime? @default(now())
 
   chi_tiet_don_hang  ChiTietDonHang     @relation(fields: [id_chi_tiet_don_hang], references: [id_chi_tiet_don_hang], onDelete: Cascade)
-  tai_khoan_game     TaiKhoanGame       @relation(fields: [id_tai_khoan_game], references: [id_tai_khoan_game], onDelete: Cascade)
+  tai_khoan_game     TaiKhoanGame?      @relation(fields: [id_tai_khoan_game], references: [id_tai_khoan_game], onDelete: SetNull)
   chi_tiet_giao_hang ChiTietGiaoHang[]
   yeu_cau_bao_hanh   YeuCauBaoHanh[]
 

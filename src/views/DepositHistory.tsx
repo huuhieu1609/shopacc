@@ -77,42 +77,79 @@ export default function DepositHistory(): JSX.Element {
 							Bạn chưa có giao dịch nạp tiền nào.
 						</div>
 					) : (
-						<div className="data-table-wrap">
-							<table className="data-table">
-								<thead>
-									<tr>
-										<th>Mã giao dịch</th>
-										<th>Phương thức</th>
-										<th>Nội dung CK</th>
-										<th>Số tiền</th>
-										<th>Trạng thái</th>
-										<th>Thời gian</th>
-									</tr>
-								</thead>
-								<tbody>
-									{rows.map((row) => (
-										<tr key={row.id_nap_tien}>
-											<td><strong>{row.ma_giao_dich}</strong></td>
-											<td>{row.phuong_thuc?.ten_phuong_thuc ?? 'MB Bank (VietQR)'}</td>
-											<td>{row.noi_dung_chuyen_khoan ?? '—'}</td>
-											<td style={{ fontWeight: 700, color: 'var(--success)' }}>
-												+{formatCurrencyVND(Number(row.so_tien ?? 0))}
-											</td>
-											<td>
-												<span className={`status-pill ${row.trang_thai === 'thanh_cong' ? 'success' : row.trang_thai === 'cho_xu_ly' ? 'warning' : 'danger'}`}>
-													{row.trang_thai === 'thanh_cong'
-														? 'Thành công'
-														: row.trang_thai === 'cho_xu_ly'
-															? 'Chờ xử lý'
-															: row.trang_thai}
-												</span>
-											</td>
-											<td>{row.ngay_tao ?? '—'}</td>
+						<>
+							<div className="data-table-wrap desktop-only-table">
+								<table className="data-table">
+									<thead>
+										<tr>
+											<th>Mã giao dịch</th>
+											<th>Phương thức</th>
+											<th>Nội dung CK</th>
+											<th>Số tiền</th>
+											<th>Trạng thái</th>
+											<th>Thời gian</th>
 										</tr>
-									))}
-								</tbody>
-							</table>
-						</div>
+									</thead>
+									<tbody>
+										{rows.map((row) => (
+											<tr key={row.id_nap_tien}>
+												<td><strong>{row.ma_giao_dich}</strong></td>
+												<td>{row.phuong_thuc?.ten_phuong_thuc ?? 'MB Bank (VietQR)'}</td>
+												<td>{row.noi_dung_chuyen_khoan ?? '—'}</td>
+												<td style={{ fontWeight: 700, color: 'var(--success)' }}>
+													+{formatCurrencyVND(Number(row.so_tien ?? 0))}
+												</td>
+												<td>
+													<span className={`status-pill ${row.trang_thai === 'thanh_cong' ? 'success' : row.trang_thai === 'cho_xu_ly' ? 'warning' : 'danger'}`}>
+														{row.trang_thai === 'thanh_cong'
+															? 'Thành công'
+															: row.trang_thai === 'cho_xu_ly'
+																? 'Chờ xử lý'
+																: row.trang_thai}
+													</span>
+												</td>
+												<td>{row.ngay_tao ?? '—'}</td>
+											</tr>
+										))}
+									</tbody>
+								</table>
+							</div>
+
+							<div className="mobile-card-list">
+								{rows.map((row) => (
+									<div key={row.id_nap_tien} className="mobile-data-card">
+										<div className="mobile-data-row">
+											<strong style={{ color: 'var(--text)' }}>{row.ma_giao_dich}</strong>
+											<span className={`status-pill ${row.trang_thai === 'thanh_cong' ? 'success' : row.trang_thai === 'cho_xu_ly' ? 'warning' : 'danger'}`}>
+												{row.trang_thai === 'thanh_cong'
+													? 'Thành công'
+													: row.trang_thai === 'cho_xu_ly'
+														? 'Chờ xử lý'
+														: row.trang_thai}
+											</span>
+										</div>
+										<div className="mobile-data-row">
+											<span className="mobile-data-label">Số tiền</span>
+											<strong style={{ color: 'var(--success)', fontSize: '0.96rem' }}>
+												+{formatCurrencyVND(Number(row.so_tien ?? 0))}
+											</strong>
+										</div>
+										<div className="mobile-data-row">
+											<span className="mobile-data-label">Phương thức</span>
+											<span>{row.phuong_thuc?.ten_phuong_thuc ?? 'MB Bank (VietQR)'}</span>
+										</div>
+										<div className="mobile-data-row">
+											<span className="mobile-data-label">Nội dung CK</span>
+											<span style={{ wordBreak: 'break-word', textAlign: 'right' }}>{row.noi_dung_chuyen_khoan ?? '—'}</span>
+										</div>
+										<div className="mobile-data-row">
+											<span className="mobile-data-label">Thời gian</span>
+											<span style={{ fontSize: '0.82rem', color: 'var(--text-light)' }}>{row.ngay_tao ?? '—'}</span>
+										</div>
+									</div>
+								))}
+							</div>
+						</>
 					)}
 				</div>
 			</div>

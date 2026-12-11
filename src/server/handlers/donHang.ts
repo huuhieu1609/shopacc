@@ -64,8 +64,14 @@ export async function handleMuaNgay(req: Request) {
           id_san_pham: sanPham.id_san_pham,
           trang_thai: 'trong_kho',
         },
-        select: { id_tai_khoan_game: true },
+        select: {
+          id_tai_khoan_game: true,
+          ten_dang_nhap_ma_hoa: true,
+          mat_khau_ma_hoa: true,
+          ghi_chu: true,
+        },
       });
+      const candidateMap = new Map(candidateRows.map((r) => [r.id_tai_khoan_game, r]));
 
       if (candidateRows.length < qty) {
         throw new Error(`Số lượng tài khoản trong kho hiện chỉ còn ${candidateRows.length} acc.`);
@@ -155,10 +161,14 @@ export async function handleMuaNgay(req: Request) {
       });
 
       for (const accId of pickedIds) {
+        const pickedAcc = candidateMap.get(accId);
         const tkdh = await tx.taiKhoanDonHang.create({
           data: {
             id_chi_tiet_don_hang: chiTiet.id_chi_tiet_don_hang,
             id_tai_khoan_game: accId,
+            ten_dang_nhap_ma_hoa: pickedAcc?.ten_dang_nhap_ma_hoa ?? null,
+            mat_khau_ma_hoa: pickedAcc?.mat_khau_ma_hoa ?? null,
+            ghi_chu: pickedAcc?.ghi_chu ?? null,
             gia_ban: giaBan,
             ngay_tao: now,
           },
@@ -276,15 +286,19 @@ export async function handleChiTietDonHangCuaToi(req: Request) {
   for (const ct of order.chi_tiet_don_hang) {
     for (const tkdh of ct.tai_khoan_don_hang) {
       const acc = tkdh.tai_khoan_game;
-      if (!acc) continue;
+      const encUser = acc?.ten_dang_nhap_ma_hoa ?? tkdh.ten_dang_nhap_ma_hoa ?? '';
+      const encPass = acc?.mat_khau_ma_hoa ?? tkdh.mat_khau_ma_hoa ?? '';
+      const ghiChu = acc?.ghi_chu ?? tkdh.ghi_chu ?? null;
+      if (!encUser && !encPass) continue;
 
-      const u = safeDecrypt(acc.ten_dang_nhap_ma_hoa);
-      const p = safeDecrypt(acc.mat_khau_ma_hoa);
+      const u = safeDecrypt(encUser);
+      const p = safeDecrypt(encPass);
       const rawLine = p !== '' ? `${u}|${p}` : u;
       const parts = rawLine.split('|').map((s) => s.trim());
 
       danhSachTaiKhoan.push({
-        id_tai_khoan_game: acc.id_tai_khoan_game,
+        id_tai_khoan_don_hang: tkdh.id_tai_khoan_don_hang,
+        id_tai_khoan_game: acc?.id_tai_khoan_game ?? tkdh.id_tai_khoan_game ?? null,
         ten_san_pham: ct.ten_san_pham_snapshot,
         gia_ban: toNumber(tkdh.gia_ban),
         raw: rawLine,
@@ -293,7 +307,7 @@ export async function handleChiTietDonHangCuaToi(req: Request) {
         gmail: parts[2] || '',
         mat_khau_gmail: parts[3] || '',
         thong_tin_khac: parts.length > 4 ? parts.slice(4).join(' | ') : '',
-        ghi_chu: acc.ghi_chu,
+        ghi_chu: ghiChu,
       });
     }
   }

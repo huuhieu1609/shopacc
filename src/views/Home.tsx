@@ -156,38 +156,12 @@ export default function Home(): JSX.Element {
 	return (
 		<UserLayout>
 			{/* Banner: Căn đều 1280px đồng bộ với Header, Danh mục & Tài khoản */}
-			<section style={{ maxWidth: '1280px', margin: '20px auto 0', padding: '0 24px' }}>
-				<div
-					style={{
-						background: '#ffffff',
-						border: '1px solid var(--border)',
-						borderRadius: '20px',
-						padding: '18px',
-						boxShadow: '0 10px 30px rgba(255, 107, 53, 0.1)',
-					}}
-				>
-					<div
-						style={{
-							display: 'grid',
-							gridTemplateColumns: 'minmax(0, 2.2fr) minmax(290px, 1fr)',
-							gap: '18px',
-							alignItems: 'stretch',
-						}}
-						className="home-banner-grid"
-					>
+			<section className="shop-section">
+				<div className="home-banner-card">
+					<div className="home-banner-grid">
 						{/* Bên trái: Hình ảnh Banner hiển thị rõ nét, không bị chữ hay lớp tối đè lên */}
 						{currentSlide && (
-							<div
-								style={{
-									position: 'relative',
-									borderRadius: '18px',
-									overflow: 'hidden',
-									minHeight: '340px',
-									boxShadow: '0 8px 24px var(--shadow)',
-									border: '1px solid var(--border)',
-									background: '#0f0f0f',
-								}}
-							>
+							<div className="home-banner-stage">
 								<Link
 									href={currentSlide.ctaLink || '/mua-tai-khoan'}
 									style={{ display: 'block', width: '100%', height: '100%' }}
@@ -195,14 +169,7 @@ export default function Home(): JSX.Element {
 									<img
 										src={currentSlide.image}
 										alt={currentSlide.title || 'Banner'}
-										style={{
-											width: '100%',
-											height: '100%',
-											minHeight: '340px',
-											maxHeight: '380px',
-											objectFit: 'cover',
-											display: 'block',
-										}}
+										className="home-banner-img"
 									/>
 								</Link>
 
@@ -284,7 +251,7 @@ export default function Home(): JSX.Element {
 											border: item.rank === 1 ? '1px solid #ffbe76' : '1px solid #f1ece6',
 										}}
 									>
-										<div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+										<div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
 											<span
 												style={{
 													fontWeight: 800,
@@ -295,17 +262,27 @@ export default function Home(): JSX.Element {
 													display: 'inline-flex',
 													alignItems: 'center',
 													justifyContent: 'center',
+													flexShrink: 0,
 													background: item.rank === 1 ? 'var(--gradient-primary)' : '#ffe8d6',
 													color: item.rank === 1 ? '#fff' : 'var(--primary-dark)',
 												}}
 											>
 												{item.rank}
 											</span>
-											<span style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text)' }}>
+											<span
+												style={{
+													fontWeight: 700,
+													fontSize: '0.9rem',
+													color: 'var(--text)',
+													overflow: 'hidden',
+													textOverflow: 'ellipsis',
+													whiteSpace: 'nowrap',
+												}}
+											>
 												{item.name}
 											</span>
 										</div>
-										<span style={{ fontWeight: 800, fontSize: '0.88rem', color: 'var(--primary-dark)' }}>
+										<span style={{ fontWeight: 800, fontSize: '0.88rem', color: 'var(--primary-dark)', flexShrink: 0 }}>
 											{formatCurrencyVND(item.amount)}
 										</span>
 									</div>
@@ -337,17 +314,8 @@ export default function Home(): JSX.Element {
 
 			{/* Thông báo quan trọng dưới Banner */}
 			{config.notice_content && (
-				<section style={{ maxWidth: '1280px', margin: '18px auto 0', padding: '0 24px' }}>
-					<div
-						style={{
-							background: '#ffffff',
-							border: '1.5px solid var(--border)',
-							borderLeft: '4px solid var(--primary)',
-							borderRadius: '14px',
-							padding: '18px 24px',
-							boxShadow: '0 6px 20px rgba(255, 107, 53, 0.08)',
-						}}
-					>
+				<section className="shop-section shop-section--tight">
+					<div className="home-notice-card">
 						<div
 							style={{
 								display: 'flex',
@@ -393,15 +361,7 @@ export default function Home(): JSX.Element {
 									const isNumbered = /^\d+\./.test(line);
 									if (isNumbered) {
 										return (
-											<div
-												key={idx}
-												style={{
-													paddingLeft: '24px',
-													fontSize: '0.9rem',
-													color: '#334155',
-													fontWeight: 600,
-												}}
-											>
+											<div key={idx} className="home-notice-numbered">
 												{line}
 											</div>
 										);
@@ -443,7 +403,7 @@ export default function Home(): JSX.Element {
 			)}
 
 			{/* Danh sách người mua acc realtime theo giờ */}
-			<section style={{ maxWidth: '1280px', margin: '18px auto 0', padding: '0 24px' }}>
+			<section className="shop-section shop-section--tight">
 				<div className="realtime-marquee-wrap">
 					<div className="realtime-marquee-track">
 						{[...activities, ...activities].map((act, idx) => (
@@ -478,7 +438,7 @@ export default function Home(): JSX.Element {
 
 			{/* Các nhóm Card Danh mục (Kiểu Tinixreg: Tiêu đề căn giữa + Gạch chân + Lưới 4 cột + Nút XEM TẤT CẢ) */}
 			{loading && categories.length === 0 ? (
-				<section style={{ maxWidth: '1280px', margin: '34px auto 0', padding: '0 24px' }}>
+				<section className="shop-section shop-section--lg">
 					<div className="page-card" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-light)' }}>
 						Đang tải danh mục tài khoản game...
 					</div>
@@ -487,7 +447,7 @@ export default function Home(): JSX.Element {
 				categorySections.map((section, sIdx) => (
 					<section
 						key={`${section.title}-${sIdx}`}
-						style={{ maxWidth: '1280px', margin: '38px auto 0', padding: '0 24px' }}
+						className="shop-section shop-section--lg"
 					>
 						<div className="tinix-section-header">
 							<h2 className="tinix-section-title">{section.title}</h2>
@@ -529,7 +489,7 @@ export default function Home(): JSX.Element {
 
 			{/* Danh sách Tài khoản nổi bật / mới nhất (Card 4 cột MS ribbon hồng + Tag màu + Giá nét đứt + Chi Tiết) */}
 			{products.length > 0 && (
-				<section style={{ maxWidth: '1280px', margin: '44px auto 0', padding: '0 24px' }}>
+				<section className="shop-section shop-section--lg">
 					<div className="tinix-section-header">
 						<h2 className="tinix-section-title">TÀI KHOẢN NỔI BẬT</h2>
 						<div className="tinix-section-underline" />

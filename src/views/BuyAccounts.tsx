@@ -93,7 +93,7 @@ export default function BuyAccounts(): JSX.Element {
 
 	return (
 		<UserLayout>
-			<div style={{ maxWidth: '1280px', margin: '28px auto 0', padding: '0 24px' }}>
+			<div className="shop-section">
 				<div className="tinix-section-header" style={{ marginBottom: '20px' }}>
 					<h1 className="tinix-section-title" style={{ fontSize: '1.85rem' }}>
 						KHO TÀI KHOẢN GAME
@@ -103,14 +103,7 @@ export default function BuyAccounts(): JSX.Element {
 
 				{/* Thanh bộ lọc kiểu Tinixreg */}
 				<div className="tinix-filter-card">
-					<div
-						style={{
-							display: 'grid',
-							gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-							gap: '12px',
-							alignItems: 'end',
-						}}
-					>
+					<div className="buy-filter-grid">
 						<div>
 							<label className="tinix-filter-label">TRÒ CHƠI</label>
 							<select

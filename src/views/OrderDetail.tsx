@@ -9,7 +9,8 @@ import { formatCurrencyVND } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
 interface PurchasedAccount {
-	id_tai_khoan_game: number;
+	id_tai_khoan_don_hang?: number;
+	id_tai_khoan_game: number | null;
 	ten_san_pham: string;
 	gia_ban: number;
 	raw: string;
@@ -102,7 +103,7 @@ export default function OrderDetail(): JSX.Element {
 			return <span style={{ color: 'var(--muted)' }}>—</span>;
 		}
 		return (
-			<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', whiteSpace: 'nowrap' }}>
+			<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', minWidth: 0 }}>
 				<code
 					style={{
 						background: '#fff8f1',
@@ -111,8 +112,8 @@ export default function OrderDetail(): JSX.Element {
 						border: '1px solid var(--border)',
 						fontWeight: 700,
 						color: 'var(--text)',
-						fontSize: '0.88rem',
-						whiteSpace: 'nowrap',
+						fontSize: '0.86rem',
+						wordBreak: 'break-all',
 					}}
 				>
 					{value}
@@ -197,7 +198,7 @@ export default function OrderDetail(): JSX.Element {
 								</span>
 							</div>
 
-							<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
+							<div className="order-summary-grid">
 								<div style={{ padding: '12px 14px', borderRadius: '10px', background: '#fffaf5', border: '1px solid var(--border)' }}>
 									<div style={{ fontSize: '0.78rem', color: 'var(--text-light)' }}>Tổng thanh toán</div>
 									<div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--primary-dark)' }}>
@@ -256,7 +257,7 @@ export default function OrderDetail(): JSX.Element {
 								)}
 							</div>
 
-							<div className="data-table-wrap">
+							<div className="data-table-wrap desktop-only-table">
 								<table className="data-table">
 									<thead>
 										<tr>
@@ -284,7 +285,7 @@ export default function OrderDetail(): JSX.Element {
 												const gpVal = acc.mat_khau_gmail || rawParts[3] || '';
 												const oVal = acc.thong_tin_khac || (rawParts.length > 4 ? rawParts.slice(4).join(' | ') : '');
 												return (
-													<tr key={acc.id_tai_khoan_game}>
+													<tr key={acc.id_tai_khoan_don_hang ?? acc.id_tai_khoan_game ?? idx}>
 														<td><strong>{idx + 1}</strong></td>
 														<td>{renderCopyCell(uVal, `u-${idx}`)}</td>
 														<td>{renderCopyCell(pVal, `p-${idx}`)}</td>
@@ -297,6 +298,59 @@ export default function OrderDetail(): JSX.Element {
 										)}
 									</tbody>
 								</table>
+							</div>
+
+							<div className="mobile-card-list">
+								{order.tai_khoan_da_mua.length === 0 ? (
+									<div style={{ textAlign: 'center', padding: '20px', color: 'var(--text-light)' }}>
+										Đơn hàng này chưa có tài khoản nào được bàn giao.
+									</div>
+								) : (
+									order.tai_khoan_da_mua.map((acc, idx) => {
+										const rawParts = (acc.raw || '').split('|').map((s) => s.trim());
+										const uVal = acc.tai_khoan || rawParts[0] || '';
+										const pVal = acc.mat_khau || rawParts[1] || '';
+										const gVal = acc.gmail || rawParts[2] || '';
+										const gpVal = acc.mat_khau_gmail || rawParts[3] || '';
+										const oVal = acc.thong_tin_khac || (rawParts.length > 4 ? rawParts.slice(4).join(' | ') : '');
+										const fields = [
+											{ label: 'Tài khoản', val: uVal, key: `mu-${idx}` },
+											{ label: 'Mật khẩu', val: pVal, key: `mp-${idx}` },
+											...(gVal ? [{ label: 'Gmail', val: gVal, key: `mg-${idx}` }] : []),
+											...(gpVal ? [{ label: 'MK Gmail', val: gpVal, key: `mgp-${idx}` }] : []),
+											...(oVal ? [{ label: 'Khác', val: oVal, key: `mo-${idx}` }] : []),
+										];
+										return (
+											<div key={acc.id_tai_khoan_don_hang ?? acc.id_tai_khoan_game ?? idx} className="mobile-data-card">
+												<div className="mobile-data-row">
+													<strong>Tài khoản #{idx + 1}</strong>
+													<button
+														type="button"
+														onClick={() => copyText(acc.raw, `m-raw-${idx}`)}
+														style={{
+															padding: '4px 10px',
+															borderRadius: '6px',
+															border: 'none',
+															background: 'var(--gradient-primary)',
+															color: '#fff',
+															fontWeight: 700,
+															fontSize: '0.74rem',
+															cursor: 'pointer',
+														}}
+													>
+														{copiedKey === `m-raw-${idx}` ? 'Đã chép' : 'Chép dòng'}
+													</button>
+												</div>
+												{fields.map((f) => (
+													<div key={f.key} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+														<span className="mobile-data-label">{f.label}</span>
+														{renderCopyCell(f.val, f.key)}
+													</div>
+												))}
+											</div>
+										);
+									})
+								)}
 							</div>
 						</div>
 					</div>

@@ -80,15 +80,8 @@ export default function Register(): JSX.Element {
 
 	return (
 		<UserLayout>
-			<div className="page-container" style={{ maxWidth: '520px', margin: '40px auto' }}>
-				<div
-					className="page-card"
-					style={{
-						padding: '36px 32px',
-						borderTop: '4px solid var(--primary)',
-						borderRadius: '18px',
-					}}
-				>
+			<div className="page-container page-container--md">
+				<div className="page-card auth-card">
 					<div style={{ marginBottom: '24px' }}>
 						<h1 className="page-title" style={{ fontSize: '1.6rem', marginBottom: '6px' }}>
 							Đăng ký tài khoản
@@ -128,7 +121,7 @@ export default function Register(): JSX.Element {
 							/>
 						</div>
 
-						<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+						<div className="auth-grid-2">
 							<div>
 								<label style={labelStyle}>Tên đăng nhập</label>
 								<input
@@ -165,7 +158,7 @@ export default function Register(): JSX.Element {
 							/>
 						</div>
 
-						<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+						<div className="auth-grid-2">
 							<div>
 								<label style={labelStyle}>Mật khẩu</label>
 								<input

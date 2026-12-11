@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { requireAdminAuth, requireAuth } from '@/lib/auth';
 import { forgetCache, HOME_CACHE_KEY } from '@/lib/cache';
@@ -176,6 +177,102 @@ export async function handleTaiKhoanGameBulk(req: Request) {
   forgetCache(HOME_CACHE_KEY);
 
   return jsonOk(created, `Đã thêm thành công ${created.length} tài khoản vào kho`, 201);
+}
+
+/**
+ * Snapshot purchased account credentials onto TaiKhoanDonHang and detach id_tai_khoan_game
+ * before deleting TaiKhoanGame rows, so customer orders keep full account details.
+ */
+export async function deleteTaiKhoanGamePreservingOrders(
+  accountIds: number[],
+): Promise<{ deletedCount: number; preservedOrderAccounts: number; affectedProductIds: number[] }> {
+  if (accountIds.length === 0) {
+    return { deletedCount: 0, preservedOrderAccounts: 0, affectedProductIds: [] };
+  }
+
+  const targetRows = await prisma.taiKhoanGame.findMany({
+    where: { id_tai_khoan_game: { in: accountIds } },
+    select: { id_tai_khoan_game: true, id_san_pham: true },
+  });
+
+  if (targetRows.length === 0) {
+    return { deletedCount: 0, preservedOrderAccounts: 0, affectedProductIds: [] };
+  }
+
+  const targetIds = targetRows.map((r) => r.id_tai_khoan_game);
+  const affectedProductIds = Array.from(new Set(targetRows.map((r) => r.id_san_pham)));
+
+  let preservedOrderAccounts = 0;
+  let deletedCount = 0;
+
+  await prisma.$transaction(
+    async (tx) => {
+      const CHUNK_SIZE = 500;
+      for (let i = 0; i < targetIds.length; i += CHUNK_SIZE) {
+        const chunk = targetIds.slice(i, i + CHUNK_SIZE);
+        const updatedRows = await tx.$executeRaw`
+          UPDATE "tai_khoan_don_hang" AS tkdh
+          SET
+            "ten_dang_nhap_ma_hoa" = COALESCE(NULLIF(tkdh."ten_dang_nhap_ma_hoa", ''), tkg."ten_dang_nhap_ma_hoa"),
+            "mat_khau_ma_hoa" = COALESCE(NULLIF(tkdh."mat_khau_ma_hoa", ''), tkg."mat_khau_ma_hoa"),
+            "ghi_chu" = COALESCE(tkdh."ghi_chu", tkg."ghi_chu"),
+            "id_tai_khoan_game" = NULL
+          FROM "tai_khoan_game" AS tkg
+          WHERE tkdh."id_tai_khoan_game" = tkg."id_tai_khoan_game"
+            AND tkg."id_tai_khoan_game" IN (${Prisma.join(chunk)})
+        `;
+        preservedOrderAccounts += Number(updatedRows) || 0;
+
+        const delRes = await tx.taiKhoanGame.deleteMany({
+          where: { id_tai_khoan_game: { in: chunk } },
+        });
+        deletedCount += delRes.count;
+      }
+    },
+    { maxWait: 10000, timeout: 60000 },
+  );
+
+  for (const spId of affectedProductIds) {
+    await syncSanPhamStockAndStatus(spId);
+  }
+  forgetCache(HOME_CACHE_KEY);
+
+  return { deletedCount, preservedOrderAccounts, affectedProductIds };
+}
+
+export async function handleTaiKhoanGameXoaDaBan(req: Request) {
+  const auth = await requireAdminAuth(req);
+  if (auth.error) return auth.error;
+
+  const body = await parseJsonBody(req);
+  const requestedIds = Array.isArray(body.ids)
+    ? body.ids.map((v) => toInt(v)).filter((v): v is number => v !== null)
+    : null;
+
+  const soldRows = await prisma.taiKhoanGame.findMany({
+    where: {
+      trang_thai: 'da_ban',
+      ...(requestedIds && requestedIds.length > 0 ? { id_tai_khoan_game: { in: requestedIds } } : {}),
+    },
+    select: { id_tai_khoan_game: true },
+  });
+
+  if (soldRows.length === 0) {
+    return jsonOk(
+      { deleted_count: 0, preserved_orders_count: 0 },
+      'Không có tài khoản đã bán nào trong kho để xóa',
+    );
+  }
+
+  const res = await deleteTaiKhoanGamePreservingOrders(soldRows.map((r) => r.id_tai_khoan_game));
+
+  return jsonOk(
+    {
+      deleted_count: res.deletedCount,
+      preserved_orders_count: res.preservedOrderAccounts,
+    },
+    `Đã xóa ${res.deletedCount} tài khoản đã bán khỏi kho (đơn hàng của khách vẫn được giữ nguyên)`,
+  );
 }
 
 export async function handleNapTienCuaToi(req: Request) {

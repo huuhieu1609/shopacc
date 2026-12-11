@@ -162,16 +162,8 @@ export default function Deposit(): JSX.Element {
 
 	return (
 		<UserLayout>
-			<div className="page-container" style={{ maxWidth: '1080px' }}>
-				<div
-					style={{
-						display: 'grid',
-						gridTemplateColumns: 'minmax(0, 1.15fr) minmax(320px, 1fr)',
-						gap: '22px',
-						alignItems: 'start',
-					}}
-					className="home-banner-grid"
-				>
+			<div className="page-container page-container--lg">
+				<div className="deposit-grid">
 					{/* Cột trái: Nhập số tiền muốn nạp qua MB Bank (SePay) */}
 					<div className="page-card" style={{ borderTop: '4px solid var(--primary)' }}>
 						<h1 className="page-title">Nạp tiền tự động MB Bank (SePay)</h1>
@@ -225,7 +217,7 @@ export default function Deposit(): JSX.Element {
 								<div style={{ fontWeight: 700, fontSize: '0.86rem', color: 'var(--text)', marginBottom: '8px' }}>
 									Hoặc chọn nhanh mệnh giá
 								</div>
-								<div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
+								<div className="deposit-amounts-grid">
 									{QUICK_AMOUNTS.map((amt) => {
 										const active = numericAmount === amt;
 										return (
@@ -266,7 +258,7 @@ export default function Deposit(): JSX.Element {
 								</div>
 							)}
 
-							<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+							<div className="deposit-actions-grid">
 								<button
 									type="submit"
 									disabled={submitting || !isAmountValid}
@@ -310,7 +302,7 @@ export default function Deposit(): JSX.Element {
 						<div style={{ marginTop: '22px', paddingTop: '18px', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.9rem' }}>
 							<div style={{ fontWeight: 800, color: 'var(--text)' }}>Thông tin tài khoản MB Bank (SePay)</div>
 
-							<div style={{ padding: '10px 12px', background: '#fffcf9', border: '1px solid var(--border)', borderRadius: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+							<div className="deposit-info-row" style={{ background: '#fffcf9', border: '1px solid var(--border)' }}>
 								<div>
 									<div style={{ fontSize: '0.76rem', color: 'var(--text-light)' }}>Số tài khoản {sepay.bank_name}</div>
 									<div style={{ fontWeight: 800, fontSize: '1.05rem', color: 'var(--primary-dark)' }}>{sepay.account_number}</div>
@@ -318,7 +310,7 @@ export default function Deposit(): JSX.Element {
 								<button
 									type="button"
 									onClick={() => handleCopy(sepay.account_number, 'stk')}
-									style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--primary)', background: '#fff', color: 'var(--primary)', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer' }}
+									style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--primary)', background: '#fff', color: 'var(--primary)', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer', flexShrink: 0 }}
 								>
 									{copied === 'stk' ? 'Đã chép' : 'Sao chép'}
 								</button>
@@ -329,15 +321,15 @@ export default function Deposit(): JSX.Element {
 								<div style={{ fontWeight: 700 }}>{sepay.bank_display}</div>
 							</div>
 
-							<div style={{ padding: '10px 12px', background: '#fff4e6', border: '1.5px dashed var(--primary)', borderRadius: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-								<div>
+							<div className="deposit-info-row" style={{ background: '#fff4e6', border: '1.5px dashed var(--primary)' }}>
+								<div style={{ minWidth: 0 }}>
 									<div style={{ fontSize: '0.76rem', color: 'var(--text-light)' }}>Nội dung chuyển khoản (bắt buộc nhập đúng)</div>
-									<div style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--text)' }}>{transferContent}</div>
+									<div style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--text)', wordBreak: 'break-word' }}>{transferContent}</div>
 								</div>
 								<button
 									type="button"
 									onClick={() => handleCopy(transferContent, 'nd')}
-									style={{ padding: '6px 12px', borderRadius: '8px', border: 'none', background: 'var(--gradient-primary)', color: '#fff', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer' }}
+									style={{ padding: '6px 12px', borderRadius: '8px', border: 'none', background: 'var(--gradient-primary)', color: '#fff', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer', flexShrink: 0 }}
 								>
 									{copied === 'nd' ? 'Đã chép' : 'Sao chép'}
 								</button>

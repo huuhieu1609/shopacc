@@ -40,6 +40,14 @@ interface TaiKhoanItem {
 	anh?: { id_anh_tai_khoan_game: number; duong_dan_anh: string }[];
 }
 
+const ACCOUNT_STATUS_LABELS: Record<string, { label: string; tone: string }> = {
+	trong_kho: { label: 'Trong kho', tone: 'success' },
+	da_dat: { label: 'Đã đặt', tone: 'warning' },
+	da_ban: { label: 'Đã bán', tone: 'danger' },
+	an: { label: 'Ẩn', tone: 'warning' },
+	loi: { label: 'Lỗi', tone: 'danger' },
+};
+
 export default function AdminAccounts(): JSX.Element {
 	const [accounts, setAccounts] = useState<TaiKhoanItem[]>([]);
 	const [games, setGames] = useState<TroChoiItem[]>([]);
@@ -49,6 +57,8 @@ export default function AdminAccounts(): JSX.Element {
 	const [error, setError] = useState('');
 	const [successMsg, setSuccessMsg] = useState('');
 	const [search, setSearch] = useState('');
+	const [statusFilter, setStatusFilter] = useState<'all' | 'trong_kho' | 'da_ban' | 'other'>('all');
+	const [deletingSold, setDeletingSold] = useState(false);
 
 	// Modal state
 	const [modalOpen, setModalOpen] = useState(false);
@@ -261,7 +271,11 @@ export default function AdminAccounts(): JSX.Element {
 	};
 
 	const handleDelete = async (row: TaiKhoanItem) => {
-		if (!window.confirm('Bạn có chắc chắn muốn xóa tài khoản này?')) return;
+		const confirmMsg =
+			row.trang_thai === 'da_ban'
+				? `Tài khoản #${row.id_tai_khoan_game} đã bán. Xóa khỏi kho sẽ vẫn giữ lại đơn hàng và thông tin tài khoản cho khách hàng. Bạn có chắc chắn muốn xóa?`
+				: 'Bạn có chắc chắn muốn xóa tài khoản này?';
+		if (!window.confirm(confirmMsg)) return;
 		try {
 			await apiRequest('/tai-khoan-game/xoa', {
 				method: 'POST',
@@ -276,12 +290,51 @@ export default function AdminAccounts(): JSX.Element {
 		}
 	};
 
+	const soldCount = accounts.filter((a) => a.trang_thai === 'da_ban').length;
+	const inStockCount = accounts.filter((a) => a.trang_thai === 'trong_kho').length;
+
+	const handleDeleteSold = async () => {
+		if (soldCount === 0) return;
+		if (
+			!window.confirm(
+				`Bạn có chắc chắn muốn xóa toàn bộ ${soldCount} tài khoản ĐÃ BÁN khỏi kho? Đơn hàng và thông tin tài khoản của khách hàng vẫn được giữ nguyên để khách xem lại.`,
+			)
+		) {
+			return;
+		}
+		setDeletingSold(true);
+		setError('');
+		setSuccessMsg('');
+		try {
+			const res = await apiRequest<{ deleted_count: number; preserved_orders_count: number }>(
+				'/tai-khoan-game/xoa-da-ban',
+				{
+					method: 'POST',
+					body: JSON.stringify({}),
+				},
+			);
+			const msg = res.message || `Đã xóa ${soldCount} tài khoản đã bán khỏi kho`;
+			setSuccessMsg(msg);
+			toast.success(msg);
+			await fetchData();
+		} catch (err) {
+			const msg = err instanceof Error ? err.message : 'Xóa tài khoản đã bán thất bại';
+			setError(msg);
+			toast.error(msg);
+		} finally {
+			setDeletingSold(false);
+		}
+	};
+
 	const previewSpecLines = noiDungThongTin
 		.split(/\r?\n/)
 		.map((l) => l.trim())
 		.filter(Boolean);
 
 	const visibleAccounts = accounts.filter((a) => {
+		if (statusFilter === 'trong_kho' && a.trang_thai !== 'trong_kho') return false;
+		if (statusFilter === 'da_ban' && a.trang_thai !== 'da_ban') return false;
+		if (statusFilter === 'other' && (a.trang_thai === 'trong_kho' || a.trang_thai === 'da_ban')) return false;
 		if (!search.trim()) return true;
 		const q = search.toLowerCase();
 		return (
@@ -305,37 +358,93 @@ export default function AdminAccounts(): JSX.Element {
 						marginBottom: '18px',
 					}}
 				>
-					<input
-						type="text"
-						placeholder="Tìm theo ID, sản phẩm, danh mục..."
-						value={search}
-						onChange={(e) => setSearch(e.target.value)}
-						style={{
-							padding: '9px 14px',
-							borderRadius: '10px',
-							border: '1.5px solid var(--border)',
-							minWidth: '280px',
-							outline: 'none',
-						}}
-					/>
+					<div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+						<input
+							type="text"
+							placeholder="Tìm theo ID, sản phẩm, danh mục..."
+							value={search}
+							onChange={(e) => setSearch(e.target.value)}
+							style={{
+								padding: '9px 14px',
+								borderRadius: '10px',
+								border: '1.5px solid var(--border)',
+								minWidth: '250px',
+								outline: 'none',
+							}}
+						/>
 
-					<button
-						type="button"
-						onClick={openBulkCreate}
-						style={{
-							padding: '10px 18px',
-							borderRadius: '10px',
-							border: 'none',
-							background: 'var(--gradient-primary)',
-							color: '#fff',
-							fontWeight: 700,
-							fontSize: '0.9rem',
-							cursor: 'pointer',
-							boxShadow: '0 4px 12px var(--shadow-lg)',
-						}}
-					>
-						+ Nhập kho nhiều tài khoản
-					</button>
+						<div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+							{[
+								{ key: 'all', label: `Tất cả (${accounts.length})` },
+								{ key: 'trong_kho', label: `Trong kho (${inStockCount})` },
+								{ key: 'da_ban', label: `Đã bán (${soldCount})` },
+								{
+									key: 'other',
+									label: `Khác (${Math.max(0, accounts.length - inStockCount - soldCount)})`,
+								},
+							].map((tab) => {
+								const active = statusFilter === tab.key;
+								return (
+									<button
+										key={tab.key}
+										type="button"
+										onClick={() => setStatusFilter(tab.key as typeof statusFilter)}
+										style={{
+											padding: '8px 12px',
+											borderRadius: '8px',
+											border: active ? 'none' : '1px solid var(--border)',
+											background: active ? 'var(--gradient-primary)' : '#fffaf5',
+											color: active ? '#fff' : 'var(--text)',
+											fontWeight: 700,
+											fontSize: '0.82rem',
+											cursor: 'pointer',
+										}}
+									>
+										{tab.label}
+									</button>
+								);
+							})}
+						</div>
+					</div>
+
+					<div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+						<button
+							type="button"
+							disabled={soldCount === 0 || deletingSold}
+							onClick={handleDeleteSold}
+							title="Xóa các acc đã bán khỏi kho nhưng vẫn giữ nguyên đơn hàng và thông tin acc cho khách hàng"
+							style={{
+								padding: '10px 16px',
+								borderRadius: '10px',
+								border: '1px solid #fecaca',
+								background: soldCount === 0 ? '#f8fafc' : '#fef2f2',
+								color: soldCount === 0 ? '#94a3b8' : '#b91c1c',
+								fontWeight: 700,
+								fontSize: '0.88rem',
+								cursor: soldCount === 0 || deletingSold ? 'not-allowed' : 'pointer',
+							}}
+						>
+							{deletingSold ? 'Đang xóa acc đã bán...' : `Xóa acc đã bán (${soldCount})`}
+						</button>
+
+						<button
+							type="button"
+							onClick={openBulkCreate}
+							style={{
+								padding: '10px 18px',
+								borderRadius: '10px',
+								border: 'none',
+								background: 'var(--gradient-primary)',
+								color: '#fff',
+								fontWeight: 700,
+								fontSize: '0.9rem',
+								cursor: 'pointer',
+								boxShadow: '0 4px 12px var(--shadow-lg)',
+							}}
+						>
+							+ Nhập kho nhiều tài khoản
+						</button>
+					</div>
 				</div>
 
 				{successMsg && (
@@ -381,7 +490,15 @@ export default function AdminAccounts(): JSX.Element {
 												</span>
 											</td>
 											<td>{formatCurrencyVND(Number(row.gia_nhap ?? 0))}</td>
-											<td>{row.trang_thai}</td>
+											<td>
+												{(() => {
+													const st = ACCOUNT_STATUS_LABELS[row.trang_thai] ?? {
+														label: row.trang_thai,
+														tone: 'warning',
+													};
+													return <span className={`status-pill ${st.tone}`}>{st.label}</span>;
+												})()}
+											</td>
 											<td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
 												<button
 													type="button"

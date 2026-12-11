@@ -47,15 +47,8 @@ export default function Login(): JSX.Element {
 
 	return (
 		<UserLayout>
-			<div className="page-container" style={{ maxWidth: '440px', margin: '48px auto' }}>
-				<div
-					className="page-card"
-					style={{
-						padding: '36px 32px',
-						borderTop: '4px solid var(--primary)',
-						borderRadius: '18px',
-					}}
-				>
+			<div className="page-container page-container--sm">
+				<div className="page-card auth-card">
 					<div style={{ marginBottom: '26px' }}>
 						<h1 className="page-title" style={{ fontSize: '1.6rem', marginBottom: '6px' }}>
 							Đăng nhập

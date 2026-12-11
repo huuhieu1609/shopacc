@@ -70,7 +70,7 @@ export default function OrderHistory(): JSX.Element {
 							</p>
 						</div>
 
-						<div style={{ display: 'flex', gap: '8px' }}>
+						<div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
 							{[
 								{ key: 'all', label: 'Tất cả' },
 								{ key: 'hoan_thanh', label: 'Hoàn thành' },
@@ -118,60 +118,107 @@ export default function OrderHistory(): JSX.Element {
 							Bạn chưa có đơn hàng nào.
 						</div>
 					) : (
-						<div className="data-table-wrap">
-							<table className="data-table">
-								<thead>
-									<tr>
-										<th>Mã đơn</th>
-										<th>Sản phẩm</th>
-										<th>Thanh toán</th>
-										<th>Trạng thái</th>
-										<th>Ngày mua</th>
-										<th style={{ textAlign: 'right' }}>Thao tác</th>
-									</tr>
-								</thead>
-								<tbody>
-									{rows.map((row) => (
-										<tr key={row.id_don_hang}>
-											<td><strong>{row.ma_don_hang}</strong></td>
-											<td>
-												{row.chi_tiet_don_hang?.[0]?.ten_san_pham_snapshot ?? 'Tài khoản game'}
-												{(row.chi_tiet_don_hang?.[0]?.so_luong ?? 1) > 1 && (
-													<span style={{ color: 'var(--primary)', fontWeight: 700 }}>
-														{' '}x{row.chi_tiet_don_hang![0].so_luong}
-													</span>
-												)}
-											</td>
-											<td style={{ fontWeight: 700, color: 'var(--primary-dark)' }}>
-												{formatCurrencyVND(Number(row.tien_phai_tra ?? 0))}
-											</td>
-											<td>
-												<span className={`status-pill ${row.trang_thai === 'hoan_thanh' ? 'success' : 'warning'}`}>
-													{row.trang_thai === 'hoan_thanh' ? 'Hoàn thành' : row.trang_thai}
-												</span>
-											</td>
-											<td>{row.ngay_tao ?? '—'}</td>
-											<td style={{ textAlign: 'right' }}>
-												<Link
-													href={`/don-hang/${row.id_don_hang}`}
-													style={{
-														padding: '6px 12px',
-														borderRadius: '8px',
-														background: 'var(--gradient-primary)',
-														color: '#fff',
-														fontWeight: 700,
-														fontSize: '0.8rem',
-														textDecoration: 'none',
-													}}
-												>
-													Xem tài khoản
-												</Link>
-											</td>
+						<>
+							<div className="data-table-wrap desktop-only-table">
+								<table className="data-table">
+									<thead>
+										<tr>
+											<th>Mã đơn</th>
+											<th>Sản phẩm</th>
+											<th>Thanh toán</th>
+											<th>Trạng thái</th>
+											<th>Ngày mua</th>
+											<th style={{ textAlign: 'right' }}>Thao tác</th>
 										</tr>
-									))}
-								</tbody>
-							</table>
-						</div>
+									</thead>
+									<tbody>
+										{rows.map((row) => (
+											<tr key={row.id_don_hang}>
+												<td><strong>{row.ma_don_hang}</strong></td>
+												<td>
+													{row.chi_tiet_don_hang?.[0]?.ten_san_pham_snapshot ?? 'Tài khoản game'}
+													{(row.chi_tiet_don_hang?.[0]?.so_luong ?? 1) > 1 && (
+														<span style={{ color: 'var(--primary)', fontWeight: 700 }}>
+															{' '}x{row.chi_tiet_don_hang![0].so_luong}
+														</span>
+													)}
+												</td>
+												<td style={{ fontWeight: 700, color: 'var(--primary-dark)' }}>
+													{formatCurrencyVND(Number(row.tien_phai_tra ?? 0))}
+												</td>
+												<td>
+													<span className={`status-pill ${row.trang_thai === 'hoan_thanh' ? 'success' : 'warning'}`}>
+														{row.trang_thai === 'hoan_thanh' ? 'Hoàn thành' : row.trang_thai}
+													</span>
+												</td>
+												<td>{row.ngay_tao ?? '—'}</td>
+												<td style={{ textAlign: 'right' }}>
+													<Link
+														href={`/don-hang/${row.id_don_hang}`}
+														style={{
+															padding: '6px 12px',
+															borderRadius: '8px',
+															background: 'var(--gradient-primary)',
+															color: '#fff',
+															fontWeight: 700,
+															fontSize: '0.8rem',
+															textDecoration: 'none',
+														}}
+													>
+														Xem tài khoản
+													</Link>
+												</td>
+											</tr>
+										))}
+									</tbody>
+								</table>
+							</div>
+
+							<div className="mobile-card-list">
+								{rows.map((row) => (
+									<div key={row.id_don_hang} className="mobile-data-card">
+										<div className="mobile-data-row">
+											<strong>{row.ma_don_hang}</strong>
+											<span className={`status-pill ${row.trang_thai === 'hoan_thanh' ? 'success' : 'warning'}`}>
+												{row.trang_thai === 'hoan_thanh' ? 'Hoàn thành' : row.trang_thai}
+											</span>
+										</div>
+										<div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text)' }}>
+											{row.chi_tiet_don_hang?.[0]?.ten_san_pham_snapshot ?? 'Tài khoản game'}
+											{(row.chi_tiet_don_hang?.[0]?.so_luong ?? 1) > 1 && (
+												<span style={{ color: 'var(--primary)' }}> x{row.chi_tiet_don_hang![0].so_luong}</span>
+											)}
+										</div>
+										<div className="mobile-data-row">
+											<span className="mobile-data-label">Thanh toán</span>
+											<strong style={{ color: 'var(--primary-dark)' }}>
+												{formatCurrencyVND(Number(row.tien_phai_tra ?? 0))}
+											</strong>
+										</div>
+										<div className="mobile-data-row">
+											<span className="mobile-data-label">Ngày mua</span>
+											<span style={{ fontSize: '0.82rem', color: 'var(--text-light)' }}>{row.ngay_tao ?? '—'}</span>
+										</div>
+										<Link
+											href={`/don-hang/${row.id_don_hang}`}
+											style={{
+												display: 'block',
+												textAlign: 'center',
+												padding: '9px 12px',
+												borderRadius: '9px',
+												background: 'var(--gradient-primary)',
+												color: '#fff',
+												fontWeight: 700,
+												fontSize: '0.86rem',
+												textDecoration: 'none',
+											}}
+										>
+											Xem thông tin tài khoản
+										</Link>
+									</div>
+								))}
+							</div>
+						</>
 					)}
 				</div>
 			</div>

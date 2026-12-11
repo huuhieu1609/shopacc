@@ -20,7 +20,7 @@ interface OrderDetailItem {
 	so_luong: number;
 	don_gia: number;
 	thanh_tien: number;
-	tai_khoan_don_hang?: { id_tai_khoan_don_hang: number; id_tai_khoan_game: number; gia_ban: number }[];
+	tai_khoan_don_hang?: { id_tai_khoan_don_hang: number; id_tai_khoan_game: number | null; gia_ban: number }[];
 }
 
 interface OrderItem {
@@ -522,7 +522,13 @@ export default function AdminOrders(): JSX.Element {
 													<td style={{ fontWeight: 700 }}>{formatCurrencyVND(Number(item.thanh_tien))}</td>
 													<td>
 														{(item.tai_khoan_don_hang ?? []).length > 0
-															? item.tai_khoan_don_hang!.map((t) => `Acc #${t.id_tai_khoan_game}`).join(', ')
+															? item.tai_khoan_don_hang!
+																	.map((t) =>
+																		t.id_tai_khoan_game
+																			? `Acc #${t.id_tai_khoan_game}`
+																			: `Đã giao #${t.id_tai_khoan_don_hang} (đã xóa khỏi kho)`,
+																	)
+																	.join(', ')
 															: 'Chưa gán'}
 													</td>
 												</tr>

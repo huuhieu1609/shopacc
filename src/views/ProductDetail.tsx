@@ -158,7 +158,7 @@ export default function ProductDetail(): JSX.Element {
 
 	return (
 		<UserLayout>
-			<div style={{ maxWidth: '1220px', margin: '26px auto 0', padding: '0 24px' }}>
+			<div className="page-container">
 				{loading ? (
 					<div className="page-card" style={{ textAlign: 'center', padding: '48px' }}>
 						Đang tải chi tiết sản phẩm...
@@ -171,26 +171,17 @@ export default function ProductDetail(): JSX.Element {
 						</Link>
 					</div>
 				) : (
-					<div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
+					<div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
 						{/* Card 1: Ảnh trái + Thông tin trung tâm + Thanh toán (Kiểu Tinixreg) */}
 						<div
 							className="page-card"
 							style={{
-								padding: '26px',
 								borderRadius: '14px',
 								border: '1px solid #e2e8f0',
 								boxShadow: '0 6px 24px rgba(15, 23, 42, 0.05)',
 							}}
 						>
-							<div
-								style={{
-									display: 'grid',
-									gridTemplateColumns: 'minmax(0, 1.05fr) minmax(0, 1fr)',
-									gap: '32px',
-									alignItems: 'center',
-								}}
-								className="home-banner-grid"
-							>
+							<div className="prod-detail-grid">
 								{/* Cột trái: Ảnh sản phẩm (bấm phóng to) */}
 								<div>
 									<div
@@ -206,7 +197,7 @@ export default function ProductDetail(): JSX.Element {
 										<img
 											src={activeImage}
 											alt={product.ten_san_pham}
-											style={{ width: '100%', height: '310px', objectFit: 'cover', display: 'block' }}
+											className="prod-detail-img"
 										/>
 									</div>
 
@@ -304,16 +295,7 @@ export default function ProductDetail(): JSX.Element {
 									</div>
 
 									{/* Lưới 2 cột các nút thuộc tính nền tối kèm icon ngôi sao */}
-									<div
-										style={{
-											display: 'grid',
-											gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-											gap: '10px',
-											width: '100%',
-											maxWidth: '460px',
-											marginBottom: '18px',
-										}}
-									>
+									<div className="prod-spec-grid">
 										{specBadges.slice(0, 6).map((label, idx) => (
 											<div
 												key={idx}
@@ -367,16 +349,7 @@ export default function ProductDetail(): JSX.Element {
 									)}
 
 									{/* Chọn số lượng (nếu tồn > 1) + Nút Thanh Toán căn giữa */}
-									<div
-										style={{
-											display: 'flex',
-											alignItems: 'center',
-											justifyContent: 'center',
-											gap: '12px',
-											flexWrap: 'wrap',
-											marginTop: '4px',
-										}}
-									>
+									<div className="prod-detail-actions">
 										{stockCount > 1 && (
 											<div
 												style={{
@@ -410,22 +383,10 @@ export default function ProductDetail(): JSX.Element {
 											type="button"
 											disabled={buying || stockCount === 0}
 											onClick={handleBuyNow}
+											className="prod-buy-btn"
 											style={{
-												display: 'inline-flex',
-												alignItems: 'center',
-												justifyContent: 'center',
-												gap: '8px',
-												minWidth: '185px',
-												padding: '12px 28px',
-												borderRadius: '10px',
-												border: 'none',
-												background: 'linear-gradient(135deg, #18181b 0%, #27272a 55%, #ff6b35 160%)',
-												color: '#ffffff',
-												fontWeight: 800,
-												fontSize: '0.98rem',
 												cursor: buying || stockCount === 0 ? 'not-allowed' : 'pointer',
 												opacity: buying || stockCount === 0 ? 0.65 : 1,
-												boxShadow: '0 6px 18px rgba(17, 24, 39, 0.28)',
 											}}
 										>
 											<svg
@@ -461,7 +422,6 @@ export default function ProductDetail(): JSX.Element {
 						<div
 							className="page-card"
 							style={{
-								padding: '24px 26px',
 								borderRadius: '14px',
 								border: '1px solid #e2e8f0',
 								boxShadow: '0 6px 24px rgba(15, 23, 42, 0.05)',
@@ -469,20 +429,21 @@ export default function ProductDetail(): JSX.Element {
 						>
 							<h2
 								style={{
-									fontSize: '1.15rem',
+									fontSize: '1.1rem',
 									fontWeight: 900,
 									color: '#111827',
 									textTransform: 'uppercase',
 									margin: '0 0 18px 0',
 									paddingBottom: '14px',
 									borderBottom: '1px solid #f1f5f9',
+									wordBreak: 'break-word',
 								}}
 							>
 								Chi Tiết Sản Phẩm - {product.danh_muc?.ten_danh_muc || product.ten_san_pham} :
 							</h2>
 
 							{/* Thanh Tab căn giữa giống mẫu */}
-							<div style={{ display: 'flex', justifyContent: 'center', gap: '10px', marginBottom: '18px' }}>
+							<div style={{ display: 'flex', justifyContent: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '18px' }}>
 								<button
 									type="button"
 									onClick={() => setActiveTab('info')}
@@ -588,14 +549,35 @@ export default function ProductDetail(): JSX.Element {
 						display: 'flex',
 						alignItems: 'center',
 						justifyContent: 'center',
-						padding: '24px',
+						padding: '16px',
 						cursor: 'zoom-out',
 					}}
 				>
+					<button
+						type="button"
+						aria-label="Đóng ảnh"
+						onClick={() => setLightboxUrl(null)}
+						style={{
+							position: 'absolute',
+							top: '16px',
+							right: '16px',
+							width: '40px',
+							height: '40px',
+							borderRadius: '50%',
+							border: 'none',
+							background: 'rgba(255,255,255,0.2)',
+							color: '#fff',
+							fontSize: '1.2rem',
+							fontWeight: 800,
+							cursor: 'pointer',
+						}}
+					>
+						✕
+					</button>
 					<img
 						src={lightboxUrl}
 						alt="Xem ảnh lớn"
-						style={{ maxWidth: '94vw', maxHeight: '90vh', borderRadius: '10px', boxShadow: '0 20px 60px rgba(0,0,0,0.5)' }}
+						style={{ maxWidth: '94vw', maxHeight: '88vh', borderRadius: '10px', boxShadow: '0 20px 60px rgba(0,0,0,0.5)' }}
 					/>
 				</div>
 			)}

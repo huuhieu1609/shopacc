@@ -10,7 +10,7 @@ export default function Profile(): JSX.Element {
 
 	return (
 		<UserLayout>
-			<div className="page-container" style={{ maxWidth: '1000px' }}>
+			<div className="page-container page-container--profile">
 				{!isAuthenticated || !user ? (
 					<div className="page-card" style={{ textAlign: 'center', padding: '48px 24px' }}>
 						<h1 className="page-title">Thông tin cá nhân</h1>
@@ -20,10 +20,10 @@ export default function Profile(): JSX.Element {
 						</Link>
 					</div>
 				) : (
-					<div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.4fr) minmax(280px, 1fr)', gap: '20px' }}>
+					<div className="profile-layout-grid">
 						{/* Cột trái: Thông tin tài khoản */}
 						<div className="page-card" style={{ borderTop: '4px solid var(--primary)' }}>
-							<div style={{ display: 'flex', alignItems: 'center', gap: '18px', marginBottom: '24px' }}>
+							<div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap', marginBottom: '24px' }}>
 								<img
 									src={user.anh_dai_dien}
 									alt={user.ho_ten}
@@ -46,7 +46,7 @@ export default function Profile(): JSX.Element {
 								</div>
 							</div>
 
-							<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+							<div className="profile-info-grid">
 								<div style={{ padding: '14px', borderRadius: '12px', background: '#fffaf5', border: '1px solid var(--border)' }}>
 									<div style={{ fontSize: '0.8rem', color: 'var(--text-light)', marginBottom: '4px' }}>Email</div>
 									<div style={{ fontWeight: 700, color: 'var(--text)', wordBreak: 'break-word' }}>{user.email}</div>

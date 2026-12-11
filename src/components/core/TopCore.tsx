@@ -49,6 +49,7 @@ export function TopCore(): JSX.Element {
 					<img
 						src="/logo-shophuuhieu.jpg"
 						alt={config.site_name}
+						className="topcore-brand-logo"
 						style={{
 							width: '42px',
 							height: '42px',
@@ -234,6 +235,24 @@ export function TopCore(): JSX.Element {
 						>
 							Trang quản trị Admin
 						</NavLink>
+					)}
+					{(!isAuthenticated || !user) && (
+						<div className="topcore-mobile-auth">
+							<Link
+								href="/login"
+								className="btn-topcore-login"
+								onClick={() => setMobileMenuOpen(false)}
+							>
+								Đăng nhập
+							</Link>
+							<Link
+								href="/register"
+								className="btn-topcore-register"
+								onClick={() => setMobileMenuOpen(false)}
+							>
+								Đăng ký
+							</Link>
+						</div>
 					)}
 				</nav>
 			)}

@@ -16,6 +16,7 @@ import {
   handleNapTienCuaToi,
   handleNguoiDungGanVaiTro,
   handleTaiKhoanGameBulk,
+  handleTaiKhoanGameXoaDaBan,
   handleVaiTroGanQuyen,
   handleViTienDieuChinh,
 } from '@/server/handlers/customActions';
@@ -79,6 +80,9 @@ async function routeApi(req: NextRequest, context: { params: Promise<{ slug: str
     }
     if (path === 'nap-tien/cua-toi' && method === 'GET') return await handleNapTienCuaToi(req);
     if (path === 'tai-khoan-game/them-nhieu' && method === 'POST') return await handleTaiKhoanGameBulk(req);
+    if (path === 'tai-khoan-game/xoa-da-ban' && (method === 'POST' || method === 'DELETE')) {
+      return await handleTaiKhoanGameXoaDaBan(req);
+    }
 
     // Wallet & RBAC sync endpoints
     if (path === 'vi-tien/dieu-chinh' && method === 'POST') return await handleViTienDieuChinh(req);

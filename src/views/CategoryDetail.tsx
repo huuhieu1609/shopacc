@@ -131,7 +131,7 @@ export default function CategoryDetail(): JSX.Element {
 
 	return (
 		<UserLayout>
-			<div style={{ maxWidth: '1280px', margin: '28px auto 0', padding: '0 24px' }}>
+			<div className="shop-section">
 				{/* Tiêu đề trang căn giữa + gạch chân đậm giống Tinixreg */}
 				<div className="tinix-section-header" style={{ marginBottom: '20px' }}>
 					<h1 className="tinix-section-title" style={{ fontSize: '1.85rem' }}>
