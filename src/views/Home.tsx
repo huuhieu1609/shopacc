@@ -16,11 +16,12 @@ import {
 	getProductStockCount,
 	getProductThumb,
 } from '../components/shop/ProductAccountCard';
+import { GamingViewAllButton } from '../components/shop/GamingViewAllButton';
 
 const FALLBACK_GAME_IMG =
 	'https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=600&q=80';
 
-const FALLBACK_TOP_NAP = [
+const FALLBACK_TOP_BUYERS = [
 	{ rank: 1, name: 'daily_khoivu', amount: 5000000 },
 	{ rank: 2, name: 'hoangnam_gamer', amount: 2000000 },
 	{ rank: 3, name: 'quocbao2k2', amount: 500000 },
@@ -47,8 +48,8 @@ export default function Home(): JSX.Element {
 	const [slideIdx, setSlideIdx] = useState(0);
 	const [categories, setCategories] = useState<CachedCategory[]>(() => initialCache?.danh_muc ?? []);
 	const [products, setProducts] = useState<CachedProduct[]>(() => initialCache?.san_pham ?? []);
-	const [topNapList, setTopNapList] = useState(() =>
-		initialCache?.top_nap?.length ? initialCache.top_nap : FALLBACK_TOP_NAP,
+	const [topBuyersList, setTopBuyersList] = useState(() =>
+		initialCache?.top_nap?.length ? initialCache.top_nap : FALLBACK_TOP_BUYERS,
 	);
 	const [activities, setActivities] = useState(() =>
 		initialCache?.realtime_activities?.length ? initialCache.realtime_activities : FALLBACK_ACTIVITIES,
@@ -70,8 +71,8 @@ export default function Home(): JSX.Element {
 				setCategories(activeCats);
 				setProducts(activeProds);
 
-				if (bundle.top_nap?.length) {
-					setTopNapList(bundle.top_nap);
+				if (Array.isArray(bundle.top_nap)) {
+					setTopBuyersList(bundle.top_nap);
 				}
 				if (bundle.realtime_activities?.length) {
 					setActivities(bundle.realtime_activities);
@@ -209,7 +210,7 @@ export default function Home(): JSX.Element {
 							</div>
 						)}
 
-						{/* Bên phải: Bảng xếp hạng Top Nạp (dữ liệu thật từ DB) */}
+						{/* Bên phải: Bảng xếp hạng Top Mua Hàng (tổng tiền đã mua đơn hàng từ DB) */}
 						<div
 							style={{
 								background: '#ffffff',
@@ -233,60 +234,78 @@ export default function Home(): JSX.Element {
 									justifyContent: 'space-between',
 								}}
 							>
-								<span>TOP NẠP THÁNG</span>
+								<span>TOP MUA HÀNG</span>
 								<span style={{ fontSize: '0.78rem', fontWeight: 600, opacity: 0.9 }}>Cập nhật 24/7</span>
 							</div>
 
 							<div style={{ padding: '12px 16px', flex: 1, display: 'flex', flexDirection: 'column', gap: '10px' }}>
-								{topNapList.map((item) => (
+								{topBuyersList.length === 0 ? (
 									<div
-										key={item.rank}
 										style={{
+											flex: 1,
 											display: 'flex',
 											alignItems: 'center',
-											justifyContent: 'space-between',
-											padding: '8px 12px',
-											borderRadius: '10px',
-											background: item.rank <= 3 ? '#fff8f1' : '#fafafa',
-											border: item.rank === 1 ? '1px solid #ffbe76' : '1px solid #f1ece6',
+											justifyContent: 'center',
+											textAlign: 'center',
+											color: 'var(--text-light)',
+											fontSize: '0.88rem',
+											fontWeight: 600,
+											padding: '18px 8px',
 										}}
 									>
-										<div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-											<span
-												style={{
-													fontWeight: 800,
-													fontSize: '0.85rem',
-													width: '26px',
-													height: '26px',
-													borderRadius: '50%',
-													display: 'inline-flex',
-													alignItems: 'center',
-													justifyContent: 'center',
-													flexShrink: 0,
-													background: item.rank === 1 ? 'var(--gradient-primary)' : '#ffe8d6',
-													color: item.rank === 1 ? '#fff' : 'var(--primary-dark)',
-												}}
-											>
-												{item.rank}
-											</span>
-											<span
-												style={{
-													fontWeight: 700,
-													fontSize: '0.9rem',
-													color: 'var(--text)',
-													overflow: 'hidden',
-													textOverflow: 'ellipsis',
-													whiteSpace: 'nowrap',
-												}}
-											>
-												{item.name}
+										Chưa có đơn hàng hoàn tất nào. Hãy trở thành người dẫn đầu bảng xếp hạng!
+									</div>
+								) : (
+									topBuyersList.map((item) => (
+										<div
+											key={item.rank}
+											style={{
+												display: 'flex',
+												alignItems: 'center',
+												justifyContent: 'space-between',
+												padding: '8px 12px',
+												borderRadius: '10px',
+												background: item.rank <= 3 ? '#fff8f1' : '#fafafa',
+												border: item.rank === 1 ? '1px solid #ffbe76' : '1px solid #f1ece6',
+											}}
+										>
+											<div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+												<span
+													style={{
+														fontWeight: 800,
+														fontSize: '0.85rem',
+														width: '26px',
+														height: '26px',
+														borderRadius: '50%',
+														display: 'inline-flex',
+														alignItems: 'center',
+														justifyContent: 'center',
+														flexShrink: 0,
+														background: item.rank === 1 ? 'var(--gradient-primary)' : '#ffe8d6',
+														color: item.rank === 1 ? '#fff' : 'var(--primary-dark)',
+													}}
+												>
+													{item.rank}
+												</span>
+												<span
+													style={{
+														fontWeight: 700,
+														fontSize: '0.9rem',
+														color: 'var(--text)',
+														overflow: 'hidden',
+														textOverflow: 'ellipsis',
+														whiteSpace: 'nowrap',
+													}}
+												>
+													{item.name}
+												</span>
+											</div>
+											<span style={{ fontWeight: 800, fontSize: '0.88rem', color: 'var(--primary-dark)', flexShrink: 0 }}>
+												{formatCurrencyVND(item.amount)}
 											</span>
 										</div>
-										<span style={{ fontWeight: 800, fontSize: '0.88rem', color: 'var(--primary-dark)', flexShrink: 0 }}>
-											{formatCurrencyVND(item.amount)}
-										</span>
-									</div>
-								))}
+									))
+								)}
 							</div>
 
 							<div style={{ padding: '12px 16px', borderTop: '1px solid var(--border)', background: '#fffbf5' }}>
@@ -352,10 +371,10 @@ export default function Home(): JSX.Element {
 							</h2>
 						</div>
 
-						<div style={{ display: 'flex', flexDirection: 'column', gap: '6px', lineHeight: 1.55 }}>
+						<div style={{ display: 'flex', flexDirection: 'column', gap: '8px', lineHeight: 1.55 }}>
 							{config.notice_content
 								.split('\n')
-								.map((line) => line.trim())
+								.map((line) => line.replace(/^[!\s📢💡]+/, '').trim())
 								.filter(Boolean)
 								.map((line, idx) => {
 									const isNumbered = /^\d+\./.test(line);
@@ -371,8 +390,8 @@ export default function Home(): JSX.Element {
 											<div
 												key={idx}
 												style={{
-													fontSize: '0.94rem',
-													fontWeight: 700,
+													fontSize: '0.95rem',
+													fontWeight: 800,
 													color: '#1e293b',
 												}}
 											>
@@ -386,13 +405,32 @@ export default function Home(): JSX.Element {
 											style={{
 												display: 'flex',
 												alignItems: 'flex-start',
-												gap: '8px',
-												fontSize: '0.92rem',
-												fontWeight: 700,
+												gap: '9px',
+												fontSize: '0.91rem',
+												fontWeight: 600,
 												color: '#334155',
 											}}
 										>
-											<span style={{ color: '#e11d48', fontWeight: 900, fontSize: '1rem', lineHeight: 1.3 }}>!</span>
+											<span
+												aria-hidden="true"
+												style={{
+													width: '18px',
+													height: '18px',
+													marginTop: '2px',
+													borderRadius: '50%',
+													background: '#fff1e6',
+													border: '1px solid #ffd4b3',
+													color: 'var(--primary-dark)',
+													fontWeight: 900,
+													fontSize: '0.76rem',
+													display: 'inline-flex',
+													alignItems: 'center',
+													justifyContent: 'center',
+													flexShrink: 0,
+												}}
+											>
+												!
+											</span>
 											<span>{line}</span>
 										</div>
 									);
@@ -477,7 +515,7 @@ export default function Home(): JSX.Element {
 													Còn <span>{stats.totalNicks.toLocaleString('vi-VN')}</span> Nick
 												</div>
 											</div>
-											<span className="tinix-btn-view-all">XEM TẤT CẢ</span>
+											<GamingViewAllButton label="XEM TẤT CẢ" />
 										</div>
 									</Link>
 								);
@@ -502,9 +540,7 @@ export default function Home(): JSX.Element {
 					</div>
 
 					<div style={{ textAlign: 'center', marginTop: '24px' }}>
-						<Link href="/mua-tai-khoan" className="tinix-btn-view-all" style={{ padding: '10px 30px' }}>
-							XEM TẤT CẢ TÀI KHOẢN
-						</Link>
+						<GamingViewAllButton label="XEM TẤT CẢ TÀI KHOẢN" href="/mua-tai-khoan" size="lg" />
 					</div>
 				</section>
 			)}

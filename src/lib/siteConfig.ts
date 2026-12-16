@@ -27,12 +27,10 @@ export function getDefaultSiteConfig(): SiteConfigData {
     email: 'support@shopacc.vn',
     notice_title: 'THÔNG BÁO QUAN TRỌNG',
     notice_content: [
-      'Chào mừng quý khách đến với hệ thống giao dịch tài khoản tự động 24/7!',
-      'Vui lòng lưu ý một số quy định quan trọng khi mua hàng và nạp tiền tại shop:',
-      '1. Kiểm tra và sao lưu đầy đủ thông tin tài khoản, mật khẩu, Gmail ngay tại trang chi tiết đơn hàng sau khi thanh toán.',
-      '2. Tiến hành đổi mật khẩu game, mật khẩu Gmail và cập nhật bảo mật 2 lớp ngay sau khi nhận bàn giao tài khoản.',
-      '3. Khi nạp tiền qua MB Bank, vui lòng chuyển đúng số tài khoản và nội dung chuyển khoản hiển thị trên mã QR để hệ thống cộng số dư tự động.',
-      '4. Shop cam kết bảo hành đúng quy định nếu tài khoản gặp lỗi từ hệ thống; mọi sự cố do khách hàng để lộ thông tin hoặc chưa đổi mật khẩu sẽ không thuộc phạm vi hỗ trợ.',
+      'CHÀO MỪNG BẠN ĐẾN VỚI SHOPHUUHIEU — HỆ THỐNG GIAO DỊCH TỰ ĐỘNG 24/7',
+      'Kho tài khoản Liên Quân & game hot chất lượng, cập nhật liên tục, giao dịch tự động và bảo mật thông tin tuyệt đối.',
+      'Hỗ trợ nạp tiền: Nếu chuyển khoản chưa được cộng số dư tự động, vui lòng liên hệ Zalo 0387786443 để được kiểm tra và cộng tiền ngay.',
+      'Lưu ý: Kiểm tra kỹ thông tin tài khoản, đổi mật khẩu ngay sau khi mua và liên hệ Admin nếu cần hỗ trợ xử lý sự cố.',
     ].join('\n'),
     banners: [
       {
@@ -78,13 +76,18 @@ export async function getSiteConfigData(): Promise<SiteConfigData> {
     }
   }
 
+  const rawNotice = map.notice_content?.trim();
+  const isLegacyDraft =
+    rawNotice &&
+    (rawNotice.includes('SHOPPHUUHIEU') || rawNotice.includes('để đc cộng'));
+
   const data: SiteConfigData = {
     site_name: map.site_name ?? defaults.site_name,
     site_suffix: map.site_suffix ?? defaults.site_suffix,
     hotline: map.hotline ?? defaults.hotline,
     email: map.email ?? defaults.email,
     notice_title: map.notice_title ?? defaults.notice_title,
-    notice_content: map.notice_content ?? defaults.notice_content,
+    notice_content: !rawNotice || isLegacyDraft ? defaults.notice_content : map.notice_content,
     banners,
   };
 

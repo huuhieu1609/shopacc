@@ -46,8 +46,8 @@ export interface HomeBundleData {
 	realtime_activities: { user: string; action: string; time: string; avatar: string }[];
 }
 
-const HOME_CACHE_KEY = 'shopacc_home_bundle_v1';
-const SITE_CONFIG_KEY = 'shopacc_site_config_v1';
+const HOME_CACHE_KEY = 'shopacc_home_bundle_v2';
+const SITE_CONFIG_KEY = 'shopacc_site_config_v2';
 
 let inFlightPromise: Promise<HomeBundleData | null> | null = null;
 let lastFetchedAt = 0;

@@ -126,7 +126,7 @@ export async function handleDuLieuTrangChu() {
     return jsonOk(cached, 'Thành công');
   }
 
-  const [cauHinh, troChoi, danhMuc, sanPhamRaw, topNapGrouped, recentOrders, recentDeposits] =
+  const [cauHinh, troChoi, danhMuc, sanPhamRaw, topOrderGrouped, recentOrders, recentDeposits] =
     await Promise.all([
       getSiteConfigData(),
       prisma.troChoi.findMany({
@@ -196,11 +196,11 @@ export async function handleDuLieuTrangChu() {
         },
         orderBy: { id_san_pham: 'desc' },
       }),
-      prisma.napTien.groupBy({
+      prisma.donHang.groupBy({
         by: ['id_nguoi_dung'],
-        where: { trang_thai: 'thanh_cong' },
-        _sum: { so_tien: true },
-        orderBy: { _sum: { so_tien: 'desc' } },
+        where: { trang_thai: { in: ['hoan_thanh', 'da_thanh_toan'] } },
+        _sum: { tien_phai_tra: true },
+        orderBy: { _sum: { tien_phai_tra: 'desc' } },
         take: 5,
       }),
       prisma.donHang.findMany({
@@ -232,7 +232,7 @@ export async function handleDuLieuTrangChu() {
       }),
     ]);
 
-  const topUserIds = topNapGrouped.map((r) => r.id_nguoi_dung);
+  const topUserIds = topOrderGrouped.map((r) => r.id_nguoi_dung);
   const topUsers = topUserIds.length
     ? await prisma.nguoiDung.findMany({
         where: { id_nguoi_dung: { in: topUserIds } },
@@ -241,10 +241,10 @@ export async function handleDuLieuTrangChu() {
     : [];
   const topUserMap = new Map(topUsers.map((u) => [u.id_nguoi_dung, u.ten_dang_nhap]));
 
-  const topNap = topNapGrouped.map((row, idx) => ({
+  const topNap = topOrderGrouped.map((row, idx) => ({
     rank: idx + 1,
     name: topUserMap.get(row.id_nguoi_dung) || `user_${row.id_nguoi_dung}`,
-    amount: toNumber(row._sum.so_tien),
+    amount: toNumber(row._sum.tien_phai_tra),
   }));
 
   const activities: { user: string; action: string; time: string; avatar: string }[] = [];

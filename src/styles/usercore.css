@@ -1126,6 +1126,8 @@
 }
 
 .tinix-btn-view-all {
+	position: relative;
+	overflow: hidden;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -1144,13 +1146,310 @@
 	text-transform: uppercase;
 	text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
 	text-decoration: none;
-	transition: transform 0.15s ease, filter 0.15s ease;
+	transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.2s ease;
+}
+
+.tinix-btn-view-all::after {
+	content: '';
+	position: absolute;
+	top: -20%;
+	left: -60%;
+	width: 45%;
+	height: 140%;
+	background: linear-gradient(
+		90deg,
+		rgba(255, 255, 255, 0) 0%,
+		rgba(255, 248, 220, 0.55) 50%,
+		rgba(255, 255, 255, 0) 100%
+	);
+	transform: skewX(-24deg);
+	animation: gamingShimmer 3.2s ease-in-out infinite;
+	pointer-events: none;
 }
 
 .tinix-cat-card:hover .tinix-btn-view-all,
 .tinix-btn-view-all:hover {
 	filter: brightness(1.06);
 	transform: scale(1.03);
+	box-shadow:
+		inset 0 2px 4px rgba(255, 255, 255, 0.65),
+		0 6px 16px rgba(255, 107, 53, 0.45);
+}
+
+/* --- ANIMATED GAMING EMBLEM BUTTON (XEM TẤT CẢ - WARM SHOP THEME) --- */
+@keyframes gamingShimmer {
+	0%,
+	35% {
+		left: -65%;
+		opacity: 0;
+	}
+	45% {
+		opacity: 1;
+	}
+	75% {
+		left: 135%;
+		opacity: 0.9;
+	}
+	100% {
+		left: 135%;
+		opacity: 0;
+	}
+}
+
+@keyframes gamingWingPulse {
+	0%,
+	100% {
+		transform: translateY(-50%) scale(1);
+		filter: drop-shadow(0 0 4px rgba(255, 107, 53, 0.42));
+	}
+	50% {
+		transform: translateY(-50%) scale(1.07);
+		filter: drop-shadow(0 0 9px rgba(255, 193, 7, 0.72));
+	}
+}
+
+@keyframes gamingWingPulseRight {
+	0%,
+	100% {
+		transform: translateY(-50%) scaleX(-1) scale(1);
+		filter: drop-shadow(0 0 4px rgba(255, 107, 53, 0.42));
+	}
+	50% {
+		transform: translateY(-50%) scaleX(-1) scale(1.07);
+		filter: drop-shadow(0 0 9px rgba(255, 193, 7, 0.72));
+	}
+}
+
+@keyframes gamingSparkle {
+	0%,
+	100% {
+		opacity: 0.25;
+		transform: scale(0.75) rotate(0deg);
+	}
+	50% {
+		opacity: 1;
+		transform: scale(1.22) rotate(18deg);
+	}
+}
+
+@keyframes gamingAuraBreath {
+	0%,
+	100% {
+		filter: drop-shadow(0 3px 8px rgba(232, 93, 44, 0.28));
+	}
+	50% {
+		filter: drop-shadow(0 4px 14px rgba(255, 140, 66, 0.55));
+	}
+}
+
+.tinix-gaming-link {
+	display: inline-flex;
+	text-decoration: none;
+}
+
+.tinix-gaming-btn {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 7px 22px;
+	margin: 2px auto 0;
+	max-width: 100%;
+	user-select: none;
+	animation: gamingAuraBreath 2.8s ease-in-out infinite;
+	transition: transform 0.2s ease, filter 0.2s ease;
+}
+
+.tinix-gaming-btn--lg {
+	padding: 9px 28px;
+}
+
+.tinix-cat-card:hover .tinix-gaming-btn,
+.tinix-gaming-link:hover .tinix-gaming-btn,
+.tinix-gaming-btn:hover {
+	transform: translateY(-2px) scale(1.045);
+	filter: brightness(1.07);
+}
+
+.tinix-gaming-plaque-frame {
+	position: relative;
+	z-index: 2;
+	display: inline-flex;
+	padding: 2px;
+	background: linear-gradient(180deg, #ffe58f 0%, #ff8c42 48%, #c93b12 100%);
+	clip-path: polygon(11px 0%, calc(100% - 11px) 0%, 100% 50%, calc(100% - 11px) 100%, 11px 100%, 0% 50%);
+	box-shadow: 0 3px 10px rgba(216, 67, 21, 0.35);
+}
+
+.tinix-gaming-plaque {
+	position: relative;
+	overflow: hidden;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 126px;
+	padding: 7px 22px;
+	background: linear-gradient(180deg, #ffb347 0%, #ff6b35 48%, #d84315 100%);
+	clip-path: polygon(10px 0%, calc(100% - 10px) 0%, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0% 50%);
+	box-shadow:
+		inset 0 2px 4px rgba(255, 250, 220, 0.55),
+		inset 0 -3px 6px rgba(140, 32, 6, 0.38);
+}
+
+.tinix-gaming-btn--lg .tinix-gaming-plaque {
+	min-width: 196px;
+	padding: 9px 30px;
+}
+
+.tinix-gaming-shimmer {
+	position: absolute;
+	top: -25%;
+	left: -65%;
+	width: 44%;
+	height: 150%;
+	background: linear-gradient(
+		90deg,
+		rgba(255, 255, 255, 0) 0%,
+		rgba(255, 251, 224, 0.72) 50%,
+		rgba(255, 255, 255, 0) 100%
+	);
+	transform: skewX(-24deg);
+	animation: gamingShimmer 2.8s ease-in-out infinite;
+	pointer-events: none;
+}
+
+.tinix-gaming-label {
+	position: relative;
+	z-index: 1;
+	color: #fffef5;
+	font-weight: 900;
+	font-size: 0.84rem;
+	font-style: italic;
+	letter-spacing: 0.55px;
+	text-transform: uppercase;
+	white-space: nowrap;
+	text-shadow:
+		0 1px 2px rgba(120, 28, 4, 0.75),
+		0 0 8px rgba(255, 224, 130, 0.45);
+}
+
+.tinix-gaming-btn--lg .tinix-gaming-label {
+	font-size: 0.94rem;
+	letter-spacing: 0.7px;
+}
+
+.tinix-gaming-wing {
+	position: absolute;
+	top: 50%;
+	width: 28px;
+	height: 36px;
+	z-index: 1;
+	pointer-events: none;
+}
+
+.tinix-gaming-btn--lg .tinix-gaming-wing {
+	width: 34px;
+	height: 42px;
+}
+
+.tinix-gaming-wing--left {
+	left: 2px;
+	animation: gamingWingPulse 2.4s ease-in-out infinite;
+}
+
+.tinix-gaming-wing--right {
+	right: 2px;
+	animation: gamingWingPulseRight 2.4s ease-in-out infinite;
+}
+
+.tinix-gaming-crest {
+	position: absolute;
+	left: 50%;
+	transform: translateX(-50%);
+	width: 64px;
+	height: 6px;
+	z-index: 3;
+	pointer-events: none;
+}
+
+.tinix-gaming-crest::before,
+.tinix-gaming-crest::after {
+	content: '';
+	position: absolute;
+	top: 50%;
+	transform: translateY(-50%);
+	height: 1.5px;
+	width: 22px;
+	background: linear-gradient(90deg, transparent, #ffc107, transparent);
+	opacity: 0.9;
+}
+
+.tinix-gaming-crest::before {
+	left: 0;
+}
+
+.tinix-gaming-crest::after {
+	right: 0;
+}
+
+.tinix-gaming-crest--top {
+	top: 0;
+	background: radial-gradient(circle, #fff3b0 0%, #ffc107 45%, transparent 70%);
+}
+
+.tinix-gaming-crest--bottom {
+	bottom: 0;
+	background: radial-gradient(circle, #fff3b0 0%, #ff8c42 45%, transparent 70%);
+}
+
+.tinix-gaming-sparkle {
+	position: absolute;
+	z-index: 4;
+	font-size: 0.56rem;
+	line-height: 1;
+	color: #ffb703;
+	text-shadow: 0 0 6px rgba(255, 193, 7, 0.85);
+	pointer-events: none;
+	animation: gamingSparkle 2s ease-in-out infinite;
+}
+
+.tinix-gaming-sparkle--tl {
+	top: 0;
+	left: 6px;
+	animation-delay: 0s;
+}
+
+.tinix-gaming-sparkle--bl {
+	bottom: 1px;
+	left: 2px;
+	font-size: 0.48rem;
+	color: #ff6b35;
+	animation-delay: 0.5s;
+}
+
+.tinix-gaming-sparkle--tr {
+	top: 0;
+	right: 6px;
+	animation-delay: 0.9s;
+}
+
+.tinix-gaming-sparkle--br {
+	bottom: 1px;
+	right: 2px;
+	font-size: 0.48rem;
+	color: #ff6b35;
+	animation-delay: 1.4s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.tinix-btn-view-all::after,
+	.tinix-gaming-btn,
+	.tinix-gaming-shimmer,
+	.tinix-gaming-wing--left,
+	.tinix-gaming-wing--right,
+	.tinix-gaming-sparkle {
+		animation: none !important;
+	}
 }
 
 /* --- PRODUCT ACCOUNT CARD (WITH PINK MS RIBBON) --- */
@@ -1623,6 +1922,37 @@
 		width: 100%;
 		padding: 7px 10px;
 		font-size: 0.76rem;
+	}
+
+	.tinix-gaming-btn {
+		padding: 5px 15px;
+	}
+
+	.tinix-gaming-plaque {
+		min-width: 96px;
+		padding: 6px 14px;
+	}
+
+	.tinix-gaming-label {
+		font-size: 0.72rem;
+	}
+
+	.tinix-gaming-wing {
+		width: 22px;
+		height: 28px;
+	}
+
+	.tinix-gaming-btn--lg {
+		padding: 7px 22px;
+	}
+
+	.tinix-gaming-btn--lg .tinix-gaming-plaque {
+		min-width: 164px;
+		padding: 8px 22px;
+	}
+
+	.tinix-gaming-btn--lg .tinix-gaming-label {
+		font-size: 0.82rem;
 	}
 
 	.tinix-prod-thumb {
