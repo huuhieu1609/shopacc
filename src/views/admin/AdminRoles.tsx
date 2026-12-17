@@ -201,17 +201,8 @@ export default function AdminRoles(): JSX.Element {
 		<AdminLayout title="Quản lý Phân quyền">
 			<div className="page-card" style={{ borderTop: '4px solid var(--primary)' }}>
 				{/* Tabs */}
-				<div
-					style={{
-						display: 'flex',
-						justifyContent: 'space-between',
-						alignItems: 'center',
-						flexWrap: 'wrap',
-						gap: '12px',
-						marginBottom: '20px',
-					}}
-				>
-					<div style={{ display: 'flex', gap: '8px' }}>
+				<div className="admin-toolbar">
+					<div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
 						<button
 							type="button"
 							onClick={() => setTab('roles')}
@@ -277,165 +268,271 @@ export default function AdminRoles(): JSX.Element {
 				{loading ? (
 					<div style={{ padding: '32px', textAlign: 'center', color: 'var(--text-light)' }}>Đang tải...</div>
 				) : tab === 'roles' ? (
-					<div className="data-table-wrap">
-						<table className="data-table">
-							<thead>
-								<tr>
-									<th>ID</th>
-									<th>Tên vai trò</th>
-									<th>Mô tả</th>
-									<th>Quyền hạn hiện có</th>
-									<th style={{ textAlign: 'right' }}>Thao tác</th>
-								</tr>
-							</thead>
-							<tbody>
-								{roles.map((r) => (
-									<tr key={r.id_vai_tro}>
-										<td><strong>#{r.id_vai_tro}</strong></td>
-										<td style={{ fontWeight: 700, color: 'var(--primary-dark)' }}>{r.ten_vai_tro}</td>
-										<td>{r.mo_ta ?? '—'}</td>
-										<td>
-											<div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
-												{(r.quyen_han ?? []).length === 0 ? (
-													<span style={{ color: 'var(--text-light)', fontSize: '0.82rem' }}>Chưa gán quyền</span>
-												) : (
-													r.quyen_han!.map((p) => (
-														<span
-															key={p.id_quyen_han}
-															style={{
-																background: '#fff4e6',
-																border: '1px solid var(--border)',
-																color: 'var(--text)',
-																padding: '2px 8px',
-																borderRadius: '6px',
-																fontSize: '0.76rem',
-																fontWeight: 600,
-															}}
-														>
-															{p.ten_quyen_han}
-														</span>
-													))
-												)}
-											</div>
-										</td>
-										<td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-											<button
-												type="button"
-												onClick={() => openAssignPermissions(r)}
-												style={{
-													padding: '6px 12px',
-													borderRadius: '8px',
-													border: '1px solid #0284c7',
-													background: '#f0f9ff',
-													color: '#0369a1',
-													fontWeight: 600,
-													fontSize: '0.82rem',
-													cursor: 'pointer',
-													marginRight: '6px',
-												}}
-											>
-												Phân quyền
-											</button>
-											<button
-												type="button"
-												onClick={() => openEditRole(r)}
-												style={{
-													padding: '6px 12px',
-													borderRadius: '8px',
-													border: '1px solid var(--primary)',
-													background: '#fff',
-													color: 'var(--primary)',
-													fontWeight: 600,
-													fontSize: '0.82rem',
-													cursor: 'pointer',
-													marginRight: '6px',
-												}}
-											>
-												Sửa
-											</button>
-											<button
-												type="button"
-												onClick={() => handleDeleteRole(r)}
-												style={{
-													padding: '6px 12px',
-													borderRadius: '8px',
-													border: '1px solid #fecaca',
-													background: '#fef2f2',
-													color: '#b91c1c',
-													fontWeight: 600,
-													fontSize: '0.82rem',
-													cursor: 'pointer',
-												}}
-											>
-												Xóa
-											</button>
-										</td>
+					<>
+						<div className="admin-desktop-table data-table-wrap">
+							<table className="data-table">
+								<thead>
+									<tr>
+										<th>ID</th>
+										<th>Tên vai trò</th>
+										<th>Mô tả</th>
+										<th>Quyền hạn hiện có</th>
+										<th style={{ textAlign: 'right' }}>Thao tác</th>
 									</tr>
-								))}
-							</tbody>
-						</table>
-					</div>
-				) : (
-					<div className="data-table-wrap">
-						<table className="data-table">
-							<thead>
-								<tr>
-									<th>ID</th>
-									<th>Thành viên</th>
-									<th>Email</th>
-									<th>Vai trò (Bấm để bật / tắt)</th>
-								</tr>
-							</thead>
-							<tbody>
-								{users.map((u) => {
-									const userRoleIds = (u.vai_tro ?? []).map((r) => r.id_vai_tro);
-									return (
-										<tr key={u.id_nguoi_dung}>
-											<td><strong>#{u.id_nguoi_dung}</strong></td>
+								</thead>
+								<tbody>
+									{roles.map((r) => (
+										<tr key={r.id_vai_tro}>
+											<td><strong>#{r.id_vai_tro}</strong></td>
+											<td style={{ fontWeight: 700, color: 'var(--primary-dark)' }}>{r.ten_vai_tro}</td>
+											<td>{r.mo_ta ?? '—'}</td>
 											<td>
-												<div style={{ fontWeight: 700 }}>{u.ho_so?.ho_ten || u.ten_dang_nhap}</div>
-												<div style={{ fontSize: '0.78rem', color: 'var(--text-light)' }}>@{u.ten_dang_nhap}</div>
-											</td>
-											<td>{u.email}</td>
-											<td>
-												<div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-													{roles.map((r) => {
-														const active = userRoleIds.includes(r.id_vai_tro);
-														return (
-															<button
-																key={r.id_vai_tro}
-																type="button"
-																onClick={() => handleToggleUserRole(u, r.id_vai_tro)}
+												<div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+													{(r.quyen_han ?? []).length === 0 ? (
+														<span style={{ color: 'var(--text-light)', fontSize: '0.82rem' }}>Chưa gán quyền</span>
+													) : (
+														r.quyen_han!.map((p) => (
+															<span
+																key={p.id_quyen_han}
 																style={{
-																	padding: '6px 12px',
-																	borderRadius: '999px',
-																	border: active ? '1px solid var(--primary)' : '1px solid #d1d5db',
-																	background: active ? 'var(--gradient-primary)' : '#f9fafb',
-																	color: active ? '#fff' : '#6b7280',
-																	fontWeight: 700,
-																	fontSize: '0.8rem',
-																	cursor: 'pointer',
+																	background: '#fff4e6',
+																	border: '1px solid var(--border)',
+																	color: 'var(--text)',
+																	padding: '2px 8px',
+																	borderRadius: '6px',
+																	fontSize: '0.76rem',
+																	fontWeight: 600,
 																}}
 															>
-																{r.ten_vai_tro}
-															</button>
-														);
-													})}
+																{p.ten_quyen_han}
+															</span>
+														))
+													)}
 												</div>
 											</td>
+											<td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+												<button
+													type="button"
+													onClick={() => openAssignPermissions(r)}
+													style={{
+														padding: '6px 12px',
+														borderRadius: '8px',
+														border: '1px solid #0284c7',
+														background: '#f0f9ff',
+														color: '#0369a1',
+														fontWeight: 600,
+														fontSize: '0.82rem',
+														cursor: 'pointer',
+														marginRight: '6px',
+													}}
+												>
+													Phân quyền
+												</button>
+												<button
+													type="button"
+													onClick={() => openEditRole(r)}
+													style={{
+														padding: '6px 12px',
+														borderRadius: '8px',
+														border: '1px solid var(--primary)',
+														background: '#fff',
+														color: 'var(--primary)',
+														fontWeight: 600,
+														fontSize: '0.82rem',
+														cursor: 'pointer',
+														marginRight: '6px',
+													}}
+												>
+													Sửa
+												</button>
+												<button
+													type="button"
+													onClick={() => handleDeleteRole(r)}
+													style={{
+														padding: '6px 12px',
+														borderRadius: '8px',
+														border: '1px solid #fecaca',
+														background: '#fef2f2',
+														color: '#b91c1c',
+														fontWeight: 600,
+														fontSize: '0.82rem',
+														cursor: 'pointer',
+													}}
+												>
+													Xóa
+												</button>
+											</td>
 										</tr>
-									);
-								})}
-							</tbody>
-						</table>
-					</div>
+									))}
+								</tbody>
+							</table>
+						</div>
+
+						<div className="admin-mobile-cards">
+							{roles.map((r) => (
+								<div key={r.id_vai_tro} className="admin-mobile-card">
+									<div className="admin-mobile-card-head">
+										<div>
+											<div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-light)' }}>#{r.id_vai_tro}</div>
+											<div style={{ fontWeight: 800, color: 'var(--primary-dark)' }}>{r.ten_vai_tro}</div>
+										</div>
+									</div>
+									{r.mo_ta && <div style={{ fontSize: '0.83rem', color: 'var(--text-light)' }}>{r.mo_ta}</div>}
+									<div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+										{(r.quyen_han ?? []).length === 0 ? (
+											<span style={{ color: 'var(--text-light)', fontSize: '0.8rem' }}>Chưa gán quyền</span>
+										) : (
+											r.quyen_han!.map((p) => (
+												<span
+													key={p.id_quyen_han}
+													style={{
+														background: '#fff4e6',
+														border: '1px solid var(--border)',
+														color: 'var(--text)',
+														padding: '2px 8px',
+														borderRadius: '6px',
+														fontSize: '0.74rem',
+														fontWeight: 600,
+													}}
+												>
+													{p.ten_quyen_han}
+												</span>
+											))
+										)}
+									</div>
+									<div className="admin-mobile-card-actions">
+										<button
+											type="button"
+											onClick={() => openAssignPermissions(r)}
+											style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #0284c7', background: '#f0f9ff', color: '#0369a1', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer' }}
+										>
+											Phân quyền
+										</button>
+										<button
+											type="button"
+											onClick={() => openEditRole(r)}
+											style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--primary)', background: '#fff', color: 'var(--primary)', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer' }}
+										>
+											Sửa
+										</button>
+										<button
+											type="button"
+											onClick={() => handleDeleteRole(r)}
+											style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #fecaca', background: '#fef2f2', color: '#b91c1c', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer' }}
+										>
+											Xóa
+										</button>
+									</div>
+								</div>
+							))}
+						</div>
+					</>
+				) : (
+					<>
+						<div className="admin-desktop-table data-table-wrap">
+							<table className="data-table">
+								<thead>
+									<tr>
+										<th>ID</th>
+										<th>Thành viên</th>
+										<th>Email</th>
+										<th>Vai trò (Bấm để bật / tắt)</th>
+									</tr>
+								</thead>
+								<tbody>
+									{users.map((u) => {
+										const userRoleIds = (u.vai_tro ?? []).map((r) => r.id_vai_tro);
+										return (
+											<tr key={u.id_nguoi_dung}>
+												<td><strong>#{u.id_nguoi_dung}</strong></td>
+												<td>
+													<div style={{ fontWeight: 700 }}>{u.ho_so?.ho_ten || u.ten_dang_nhap}</div>
+													<div style={{ fontSize: '0.78rem', color: 'var(--text-light)' }}>@{u.ten_dang_nhap}</div>
+												</td>
+												<td>{u.email}</td>
+												<td>
+													<div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+														{roles.map((r) => {
+															const active = userRoleIds.includes(r.id_vai_tro);
+															return (
+																<button
+																	key={r.id_vai_tro}
+																	type="button"
+																	onClick={() => handleToggleUserRole(u, r.id_vai_tro)}
+																	style={{
+																		padding: '6px 12px',
+																		borderRadius: '999px',
+																		border: active ? '1px solid var(--primary)' : '1px solid #d1d5db',
+																		background: active ? 'var(--gradient-primary)' : '#f9fafb',
+																		color: active ? '#fff' : '#6b7280',
+																		fontWeight: 700,
+																		fontSize: '0.8rem',
+																		cursor: 'pointer',
+																	}}
+																>
+																	{r.ten_vai_tro}
+																</button>
+															);
+														})}
+													</div>
+												</td>
+											</tr>
+										);
+									})}
+								</tbody>
+							</table>
+						</div>
+
+						<div className="admin-mobile-cards">
+							{users.map((u) => {
+								const userRoleIds = (u.vai_tro ?? []).map((r) => r.id_vai_tro);
+								return (
+									<div key={u.id_nguoi_dung} className="admin-mobile-card">
+										<div className="admin-mobile-card-head">
+											<div style={{ minWidth: 0 }}>
+												<div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-light)' }}>
+													#{u.id_nguoi_dung} • @{u.ten_dang_nhap}
+												</div>
+												<div style={{ fontWeight: 700 }}>{u.ho_so?.ho_ten || u.ten_dang_nhap}</div>
+												<div style={{ fontSize: '0.78rem', color: 'var(--text-light)', wordBreak: 'break-all' }}>{u.email}</div>
+											</div>
+										</div>
+										<div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+											{roles.map((r) => {
+												const active = userRoleIds.includes(r.id_vai_tro);
+												return (
+													<button
+														key={r.id_vai_tro}
+														type="button"
+														onClick={() => handleToggleUserRole(u, r.id_vai_tro)}
+														style={{
+															padding: '6px 12px',
+															borderRadius: '999px',
+															border: active ? '1px solid var(--primary)' : '1px solid #d1d5db',
+															background: active ? 'var(--gradient-primary)' : '#f9fafb',
+															color: active ? '#fff' : '#6b7280',
+															fontWeight: 700,
+															fontSize: '0.8rem',
+															cursor: 'pointer',
+														}}
+													>
+														{r.ten_vai_tro}
+													</button>
+												);
+											})}
+										</div>
+									</div>
+								);
+							})}
+						</div>
+					</>
 				)}
 			</div>
 
 			{/* Modal Thêm / Sửa Vai trò */}
 			{roleModalOpen && (
-				<div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: '20px' }}>
-					<div style={{ background: '#fff', borderRadius: '16px', width: '100%', maxWidth: '460px', padding: '24px' }}>
+				<div className="admin-modal-overlay">
+					<div className="admin-modal-card" style={{ maxWidth: '460px' }}>
 						<h2 style={{ fontSize: '1.15rem', fontWeight: 800, marginBottom: '16px' }}>
 							{editingRole ? `Sửa vai trò #${editingRole.id_vai_tro}` : 'Thêm vai trò mới'}
 						</h2>
@@ -474,15 +571,15 @@ export default function AdminRoles(): JSX.Element {
 
 			{/* Modal Gán Quyền hạn */}
 			{permRole && (
-				<div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: '20px' }}>
-					<div style={{ background: '#fff', borderRadius: '16px', width: '100%', maxWidth: '560px', maxHeight: '90vh', overflowY: 'auto', padding: '24px' }}>
+				<div className="admin-modal-overlay">
+					<div className="admin-modal-card" style={{ maxWidth: '560px' }}>
 						<h2 style={{ fontSize: '1.15rem', fontWeight: 800, marginBottom: '6px' }}>
 							Phân quyền cho vai trò: {permRole.ten_vai_tro}
 						</h2>
 						<p style={{ fontSize: '0.84rem', color: 'var(--text-light)', marginBottom: '16px' }}>
 							Chọn các quyền hạn được phép thực hiện với vai trò này.
 						</p>
-						<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '20px' }}>
+						<div className="admin-grid-2" style={{ marginBottom: '20px' }}>
 							{permissions.map((p) => {
 								const checked = selectedPermIds.includes(p.id_quyen_han);
 								return (

@@ -418,28 +418,13 @@ export default function AdminProducts(): JSX.Element {
 	return (
 		<AdminLayout title="Quản lý Sản phẩm">
 			<div className="page-card" style={{ borderTop: '4px solid var(--primary)' }}>
-				<div
-					style={{
-						display: 'flex',
-						justifyContent: 'space-between',
-						alignItems: 'center',
-						flexWrap: 'wrap',
-						gap: '12px',
-						marginBottom: '20px',
-					}}
-				>
+				<div className="admin-toolbar">
 					<input
 						type="text"
 						placeholder="Tìm sản phẩm, trò chơi, danh mục..."
 						value={search}
 						onChange={(e) => setSearch(e.target.value)}
-						style={{
-							padding: '9px 14px',
-							borderRadius: '10px',
-							border: '1.5px solid var(--border)',
-							minWidth: '280px',
-							outline: 'none',
-						}}
+						className="admin-search-input"
 					/>
 
 					<button
@@ -483,141 +468,208 @@ export default function AdminProducts(): JSX.Element {
 						Đang tải danh sách sản phẩm...
 					</div>
 				) : (
-					<div className="data-table-wrap">
-						<table className="data-table">
-							<thead>
-								<tr>
-									<th>ID</th>
-									<th>Hình ảnh</th>
-									<th>Tên sản phẩm</th>
-									<th>Trò chơi</th>
-									<th>Danh mục</th>
-									<th>Giá bán</th>
-									<th>Tồn kho</th>
-									<th>Trạng thái</th>
-									<th style={{ textAlign: 'right' }}>Thao tác</th>
-								</tr>
-							</thead>
-							<tbody>
-								{visibleRows.map((row) => {
+					<>
+						<div className="admin-desktop-table data-table-wrap">
+							<table className="data-table">
+								<thead>
+									<tr>
+										<th>ID</th>
+										<th>Hình ảnh</th>
+										<th>Tên sản phẩm</th>
+										<th>Trò chơi</th>
+										<th>Danh mục</th>
+										<th>Giá bán</th>
+										<th>Tồn kho</th>
+										<th>Trạng thái</th>
+										<th style={{ textAlign: 'right' }}>Thao tác</th>
+									</tr>
+								</thead>
+								<tbody>
+									{visibleRows.map((row) => {
+										const isActive = row.trang_thai === 'dang_ban';
+										const rawImg =
+											row.anh_san_pham?.find((a) => a.anh_dai_dien)?.duong_dan_anh ||
+											row.anh_san_pham?.[0]?.duong_dan_anh;
+										const thumbUrl = rawImg && !rawImg.includes('cdn.shopacc.vn') ? rawImg : FALLBACK_THUMB;
+										return (
+											<tr key={row.id_san_pham}>
+												<td><strong>#{row.id_san_pham}</strong></td>
+												<td>
+													<img
+														src={thumbUrl}
+														alt={row.ten_san_pham}
+														style={{ width: '64px', height: '42px', objectFit: 'cover', borderRadius: '6px', border: '1px solid var(--border)', display: 'block' }}
+													/>
+												</td>
+												<td style={{ maxWidth: '250px', fontWeight: 600 }}>{row.ten_san_pham}</td>
+												<td>{getGameName(row)}</td>
+												<td>{getCategoryName(row)}</td>
+												<td style={{ fontWeight: 700, color: 'var(--primary-dark)' }}>
+													{formatCurrencyVND(Number(row.gia_ban ?? 0))}
+												</td>
+												<td>{row.so_luong_ton}</td>
+												<td>
+													<button
+														type="button"
+														onClick={() => handleToggleStatus(row)}
+														title="Bấm để chuyển đổi trạng thái"
+														style={{
+															padding: '6px 14px',
+															borderRadius: '999px',
+															border: isActive ? '1px solid #10b981' : '1px solid #d1d5db',
+															background: isActive ? '#d1fae5' : '#f3f4f6',
+															color: isActive ? '#065f46' : '#6b7280',
+															fontWeight: 700,
+															fontSize: '0.8rem',
+															cursor: 'pointer',
+															transition: 'all 0.15s',
+														}}
+													>
+														{isActive ? 'Hoạt động' : 'Tạm tắt'}
+													</button>
+												</td>
+												<td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+													<button
+														type="button"
+														onClick={() => openEdit(row)}
+														style={{
+															padding: '6px 12px',
+															borderRadius: '8px',
+															border: '1px solid var(--primary)',
+															background: '#fff',
+															color: 'var(--primary)',
+															fontWeight: 600,
+															fontSize: '0.82rem',
+															cursor: 'pointer',
+															marginRight: '6px',
+														}}
+													>
+														Sửa
+													</button>
+													<button
+														type="button"
+														onClick={() => handleDelete(row)}
+														style={{
+															padding: '6px 12px',
+															borderRadius: '8px',
+															border: '1px solid #fecaca',
+															background: '#fef2f2',
+															color: '#b91c1c',
+															fontWeight: 600,
+															fontSize: '0.82rem',
+															cursor: 'pointer',
+														}}
+													>
+														Xóa
+													</button>
+												</td>
+											</tr>
+										);
+									})}
+								</tbody>
+							</table>
+						</div>
+
+						<div className="admin-mobile-cards">
+							{visibleRows.length === 0 ? (
+								<div style={{ textAlign: 'center', padding: '24px', color: 'var(--text-light)' }}>
+									Không tìm thấy sản phẩm phù hợp
+								</div>
+							) : (
+								visibleRows.map((row) => {
 									const isActive = row.trang_thai === 'dang_ban';
 									const rawImg =
 										row.anh_san_pham?.find((a) => a.anh_dai_dien)?.duong_dan_anh ||
 										row.anh_san_pham?.[0]?.duong_dan_anh;
 									const thumbUrl = rawImg && !rawImg.includes('cdn.shopacc.vn') ? rawImg : FALLBACK_THUMB;
 									return (
-										<tr key={row.id_san_pham}>
-											<td><strong>#{row.id_san_pham}</strong></td>
-											<td>
-												<img
-													src={thumbUrl}
-													alt={row.ten_san_pham}
-													style={{ width: '64px', height: '42px', objectFit: 'cover', borderRadius: '6px', border: '1px solid var(--border)', display: 'block' }}
-												/>
-											</td>
-											<td style={{ maxWidth: '250px', fontWeight: 600 }}>{row.ten_san_pham}</td>
-											<td>{getGameName(row)}</td>
-											<td>{getCategoryName(row)}</td>
-											<td style={{ fontWeight: 700, color: 'var(--primary-dark)' }}>
-												{formatCurrencyVND(Number(row.gia_ban ?? 0))}
-											</td>
-											<td>{row.so_luong_ton}</td>
-											<td>
+										<div key={row.id_san_pham} className="admin-mobile-card">
+											<div className="admin-mobile-card-head">
+												<div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+													<img
+														src={thumbUrl}
+														alt={row.ten_san_pham}
+														style={{ width: '56px', height: '42px', objectFit: 'cover', borderRadius: '8px', border: '1px solid var(--border)', flexShrink: 0 }}
+													/>
+													<div style={{ minWidth: 0 }}>
+														<div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-light)' }}>
+															#{row.id_san_pham} • {getGameName(row)}
+														</div>
+														<div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text)', wordBreak: 'break-word' }}>
+															{row.ten_san_pham}
+														</div>
+													</div>
+												</div>
 												<button
 													type="button"
 													onClick={() => handleToggleStatus(row)}
-													title="Bấm để chuyển đổi trạng thái"
 													style={{
-														padding: '6px 14px',
+														padding: '4px 10px',
 														borderRadius: '999px',
 														border: isActive ? '1px solid #10b981' : '1px solid #d1d5db',
 														background: isActive ? '#d1fae5' : '#f3f4f6',
 														color: isActive ? '#065f46' : '#6b7280',
 														fontWeight: 700,
-														fontSize: '0.8rem',
+														fontSize: '0.74rem',
 														cursor: 'pointer',
-														transition: 'all 0.15s',
+														flexShrink: 0,
 													}}
 												>
 													{isActive ? 'Hoạt động' : 'Tạm tắt'}
 												</button>
-											</td>
-											<td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+											</div>
+											<div className="admin-mobile-card-rows">
+												<div className="admin-mobile-card-row">
+													<span className="admin-mobile-card-label">Danh mục</span>
+													<span style={{ fontWeight: 600 }}>{getCategoryName(row)}</span>
+												</div>
+												<div className="admin-mobile-card-row">
+													<span className="admin-mobile-card-label">Giá bán</span>
+													<strong style={{ color: 'var(--primary-dark)' }}>{formatCurrencyVND(Number(row.gia_ban ?? 0))}</strong>
+												</div>
+												<div className="admin-mobile-card-row">
+													<span className="admin-mobile-card-label">Tồn kho</span>
+													<strong>{row.so_luong_ton}</strong>
+												</div>
+											</div>
+											<div className="admin-mobile-card-actions">
 												<button
 													type="button"
 													onClick={() => openEdit(row)}
-													style={{
-														padding: '6px 12px',
-														borderRadius: '8px',
-														border: '1px solid var(--primary)',
-														background: '#fff',
-														color: 'var(--primary)',
-														fontWeight: 600,
-														fontSize: '0.82rem',
-														cursor: 'pointer',
-														marginRight: '6px',
-													}}
+													style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--primary)', background: '#fff', color: 'var(--primary)', fontWeight: 700, fontSize: '0.84rem', cursor: 'pointer' }}
 												>
-													Sửa
+													Sửa &amp; Xem acc
 												</button>
 												<button
 													type="button"
 													onClick={() => handleDelete(row)}
-													style={{
-														padding: '6px 12px',
-														borderRadius: '8px',
-														border: '1px solid #fecaca',
-														background: '#fef2f2',
-														color: '#b91c1c',
-														fontWeight: 600,
-														fontSize: '0.82rem',
-														cursor: 'pointer',
-													}}
+													style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #fecaca', background: '#fef2f2', color: '#b91c1c', fontWeight: 700, fontSize: '0.84rem', cursor: 'pointer' }}
 												>
 													Xóa
 												</button>
-											</td>
-										</tr>
+											</div>
+										</div>
 									);
-								})}
-							</tbody>
-						</table>
-					</div>
+								})
+							)}
+						</div>
+					</>
 				)}
 			</div>
 
 			{/* Modal Thêm / Sửa Sản phẩm */}
 			{modalOpen && (
-				<div
-					style={{
-						position: 'fixed',
-						inset: 0,
-						background: 'rgba(0,0,0,0.45)',
-						display: 'flex',
-						alignItems: 'center',
-						justifyContent: 'center',
-						zIndex: 2000,
-						padding: '20px',
-					}}
-				>
+				<div className="admin-modal-overlay">
 					<div
-						style={{
-							background: '#ffffff',
-							borderRadius: '16px',
-							width: '100%',
-							maxWidth: editingRow ? '780px' : '580px',
-							maxHeight: '92vh',
-							overflowY: 'auto',
-							padding: '26px',
-							boxShadow: '0 20px 50px rgba(0,0,0,0.2)',
-						}}
+						className="admin-modal-card"
+						style={{ maxWidth: editingRow ? '780px' : '580px' }}
 					>
 						<h2 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text)', marginBottom: '18px' }}>
 							{editingRow ? `Cập nhật sản phẩm #${editingRow.id_san_pham}` : 'Thêm mới sản phẩm'}
 						</h2>
 
 						<form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-							<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+							<div className="admin-grid-2">
 								<div>
 									<label style={{ display: 'block', fontWeight: 700, fontSize: '0.84rem', marginBottom: '5px' }}>
 										Trò chơi
@@ -744,7 +796,7 @@ export default function AdminProducts(): JSX.Element {
 								</div>
 							</div>
 
-							<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
+							<div className="admin-grid-3">
 								<div>
 									<label style={{ display: 'block', fontWeight: 700, fontSize: '0.84rem', marginBottom: '5px' }}>
 										Giá bán
@@ -1077,7 +1129,7 @@ export default function AdminProducts(): JSX.Element {
 													background: '#fff',
 												}}
 											/>
-											<div style={{ display: 'flex', gap: '5px' }}>
+										<div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
 												{[
 													{ key: 'all', label: `Tất cả (${productAccounts.length})` },
 													{ key: 'trong_kho', label: `Trong kho (${inStockCount})` },
@@ -1109,6 +1161,7 @@ export default function AdminProducts(): JSX.Element {
 
 										{/* Bảng danh sách tài khoản */}
 										<div
+											className="data-table-wrap"
 											style={{
 												maxHeight: '260px',
 												overflowY: 'auto',

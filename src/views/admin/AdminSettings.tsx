@@ -289,15 +289,12 @@ export default function AdminSettings(): JSX.Element {
 						{banners.map((banner, idx) => (
 							<div
 								key={idx}
+								className="admin-grid-banner"
 								style={{
 									padding: '16px',
 									borderRadius: '12px',
 									border: '1px solid var(--border)',
 									background: '#fffcf9',
-									display: 'grid',
-									gridTemplateColumns: '220px 1fr',
-									gap: '16px',
-									alignItems: 'start',
 								}}
 							>
 								<div>
@@ -334,7 +331,7 @@ export default function AdminSettings(): JSX.Element {
 
 								<div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
 									<div>
-										<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+										<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px', flexWrap: 'wrap', gap: '6px' }}>
 											<label style={{ fontWeight: 700, fontSize: '0.8rem' }}>
 												Link hình ảnh Banner (URL) hoặc tải file ảnh lên
 											</label>
@@ -372,7 +369,7 @@ export default function AdminSettings(): JSX.Element {
 										/>
 									</div>
 
-									<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+									<div className="admin-grid-2">
 										<div>
 											<label style={{ display: 'block', fontWeight: 700, fontSize: '0.8rem', marginBottom: '4px' }}>
 												Tiêu đề Banner
@@ -397,7 +394,7 @@ export default function AdminSettings(): JSX.Element {
 										</div>
 									</div>
 
-									<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+									<div className="admin-grid-2">
 										<div>
 											<label style={{ display: 'block', fontWeight: 700, fontSize: '0.8rem', marginBottom: '4px' }}>
 												Chữ nút bấm (CTA)

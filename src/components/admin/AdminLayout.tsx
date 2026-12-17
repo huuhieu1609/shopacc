@@ -12,23 +12,25 @@ interface AdminLayoutProps {
 }
 
 const ADMIN_NAV = [
-	{ to: '/admin', label: 'Tổng quan', end: true },
-	{ to: '/admin/tro-choi', label: 'Quản lý Trò chơi' },
-	{ to: '/admin/danh-muc', label: 'Quản lý Danh mục' },
-	{ to: '/admin/san-pham', label: 'Quản lý Sản phẩm' },
-	{ to: '/admin/tai-khoan-game', label: 'Kho Tài khoản Game' },
-	{ to: '/admin/don-hang', label: 'Quản lý Đơn hàng' },
-	{ to: '/admin/nap-tien', label: 'Quản lý Nạp tiền' },
-	{ to: '/admin/so-du', label: 'Quản lý Số dư thành viên' },
-	{ to: '/admin/nguoi-dung', label: 'Quản lý Người dùng' },
-	{ to: '/admin/phan-quyen', label: 'Quản lý Phân quyền' },
-	{ to: '/admin/cong-tac-vien', label: 'Quản lý Cộng tác viên' },
-	{ to: '/admin/cau-hinh', label: 'Cấu hình Website & Banner' },
+	{ to: '/admin', label: 'Tổng quan', short: 'Tổng quan', end: true },
+	{ to: '/admin/tro-choi', label: 'Quản lý Trò chơi', short: 'Trò chơi' },
+	{ to: '/admin/danh-muc', label: 'Quản lý Danh mục', short: 'Danh mục' },
+	{ to: '/admin/san-pham', label: 'Quản lý Sản phẩm', short: 'Sản phẩm' },
+	{ to: '/admin/tai-khoan-game', label: 'Kho Tài khoản Game', short: 'Kho Acc' },
+	{ to: '/admin/don-hang', label: 'Quản lý Đơn hàng', short: 'Đơn hàng' },
+	{ to: '/admin/nap-tien', label: 'Quản lý Nạp tiền', short: 'Nạp tiền' },
+	{ to: '/admin/so-du', label: 'Quản lý Số dư thành viên', short: 'Số dư' },
+	{ to: '/admin/nguoi-dung', label: 'Quản lý Người dùng', short: 'Thành viên' },
+	{ to: '/admin/phan-quyen', label: 'Quản lý Phân quyền', short: 'Phân quyền' },
+	{ to: '/admin/cong-tac-vien', label: 'Quản lý Cộng tác viên', short: 'CTV' },
+	{ to: '/admin/cau-hinh', label: 'Cấu hình Website & Banner', short: 'Cấu hình' },
 ];
 
 export function AdminLayout({ title, children }: AdminLayoutProps): JSX.Element {
 	const { user, hydrated, isAuthenticated, isAdmin, logout, refreshUser } = useAuth();
 	const [checkingRole, setCheckingRole] = useState(false);
+	const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+	const [desktopCollapsed, setDesktopCollapsed] = useState(false);
 	const checkedOnceRef = useRef(false);
 	const router = useRouter();
 
@@ -43,6 +45,20 @@ export function AdminLayout({ title, children }: AdminLayoutProps): JSX.Element 
 			refreshUser().finally(() => setCheckingRole(false));
 		}
 	}, [hydrated, isAuthenticated, user, isAdmin, refreshUser]);
+
+	useEffect(() => {
+		if (!mobileMenuOpen) return;
+		const onKeyDown = (e: KeyboardEvent) => {
+			if (e.key === 'Escape') setMobileMenuOpen(false);
+		};
+		const prevOverflow = document.body.style.overflow;
+		document.body.style.overflow = 'hidden';
+		window.addEventListener('keydown', onKeyDown);
+		return () => {
+			document.body.style.overflow = prevOverflow;
+			window.removeEventListener('keydown', onKeyDown);
+		};
+	}, [mobileMenuOpen]);
 
 	if (!hydrated || (isAuthenticated && !isAdmin && checkingRole)) {
 		return (
@@ -114,53 +130,53 @@ export function AdminLayout({ title, children }: AdminLayoutProps): JSX.Element 
 	}
 
 	const handleLogout = () => {
+		setMobileMenuOpen(false);
 		logout();
 		router.push('/');
 	};
 
 	return (
-		<div style={{ display: 'flex', minHeight: '100vh', background: '#fffaf5' }}>
+		<div className="admin-shell">
+			{mobileMenuOpen && (
+				<div
+					className="admin-backdrop"
+					onClick={() => setMobileMenuOpen(false)}
+					aria-hidden="true"
+				/>
+			)}
+
 			<aside
-				style={{
-					width: '250px',
-					background: '#2b1b12',
-					color: '#f5e6d8',
-					display: 'flex',
-					flexDirection: 'column',
-					justifyContent: 'space-between',
-					flexShrink: 0,
-					borderRight: '3px solid var(--primary)',
-				}}
+				className={`admin-sidebar ${mobileMenuOpen ? 'open' : ''} ${desktopCollapsed ? 'collapsed' : ''}`.trim()}
 			>
 				<div>
-					<div
-						style={{
-							padding: '20px 22px',
-							borderBottom: '1px solid rgba(255,255,255,0.1)',
-							fontWeight: 800,
-							fontSize: '1.2rem',
-							color: '#ffffff',
-						}}
-					>
-						ShopAcc<span style={{ color: 'var(--primary-light)' }}>.Admin</span>
+					<div className="admin-sidebar-header">
+						<Link
+							href="/admin"
+							className="admin-sidebar-brand"
+							onClick={() => setMobileMenuOpen(false)}
+						>
+							ShopAcc<span>.Admin</span>
+						</Link>
+						<button
+							type="button"
+							className="admin-sidebar-close"
+							onClick={() => setMobileMenuOpen(false)}
+							aria-label="Thu gọn menu quản trị"
+						>
+							✕
+						</button>
 					</div>
 
-					<nav style={{ padding: '14px 12px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+					<nav className="admin-sidebar-nav" aria-label="Menu quản trị">
 						{ADMIN_NAV.map((item) => (
 							<NavLink
 								key={item.to}
 								href={item.to}
 								end={item.end}
-								style={({ isActive }) => ({
-									padding: '10px 14px',
-									borderRadius: '10px',
-									textDecoration: 'none',
-									fontSize: '0.9rem',
-									fontWeight: 600,
-									color: isActive ? '#ffffff' : '#d6c3b3',
-									background: isActive ? 'var(--gradient-primary)' : 'transparent',
-									transition: 'all 0.15s',
-								})}
+								onClick={() => setMobileMenuOpen(false)}
+								className={({ isActive }) =>
+									`admin-sidebar-link ${isActive ? 'active' : ''}`
+								}
 							>
 								{item.label}
 							</NavLink>
@@ -168,9 +184,10 @@ export function AdminLayout({ title, children }: AdminLayoutProps): JSX.Element 
 					</nav>
 				</div>
 
-				<div style={{ padding: '16px 12px', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
+				<div className="admin-sidebar-footer">
 					<Link
 						href="/"
+						onClick={() => setMobileMenuOpen(false)}
 						style={{
 							display: 'block',
 							textAlign: 'center',
@@ -188,48 +205,50 @@ export function AdminLayout({ title, children }: AdminLayoutProps): JSX.Element 
 				</div>
 			</aside>
 
-			<div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-				<header
-					style={{
-						background: '#ffffff',
-						borderBottom: '1px solid var(--border)',
-						padding: '14px 28px',
-						display: 'flex',
-						alignItems: 'center',
-						justifyContent: 'space-between',
-					}}
-				>
-					<h1 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text)', margin: 0 }}>
-						{title}
-					</h1>
+			<div className="admin-main">
+				<header className="admin-header">
+					<div className="admin-header-left">
+						<button
+							type="button"
+							className="admin-menu-btn admin-menu-btn--mobile"
+							onClick={() => setMobileMenuOpen((prev) => !prev)}
+							aria-label={mobileMenuOpen ? 'Thu gọn menu quản trị' : 'Mở menu quản trị'}
+							aria-expanded={mobileMenuOpen}
+						>
+							<span aria-hidden="true">{mobileMenuOpen ? '✕' : '☰'}</span>
+							<span className="admin-menu-btn-text">Menu</span>
+						</button>
+						<button
+							type="button"
+							className="admin-menu-btn admin-menu-btn--desktop"
+							onClick={() => setDesktopCollapsed((prev) => !prev)}
+							aria-label={desktopCollapsed ? 'Mở thanh menu' : 'Thu gọn thanh menu'}
+							aria-expanded={!desktopCollapsed}
+							title={desktopCollapsed ? 'Mở thanh menu' : 'Thu gọn thanh menu'}
+						>
+							<span aria-hidden="true">{desktopCollapsed ? '☰' : '«'}</span>
+						</button>
+						<h1 className="admin-header-title" title={title}>
+							{title}
+						</h1>
+					</div>
 
-					<div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-						<div style={{ textAlign: 'right' }}>
-							<div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text)' }}>{user.ho_ten}</div>
+					<div className="admin-header-right">
+						<div className="admin-user-meta">
+							<div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text)' }}>
+								{user.ho_ten}
+							</div>
 							<div style={{ fontSize: '0.76rem', color: 'var(--primary-dark)', fontWeight: 700 }}>
 								{user.vai_tro ?? 'Admin'}
 							</div>
 						</div>
-						<button
-							type="button"
-							onClick={handleLogout}
-							style={{
-								padding: '8px 14px',
-								borderRadius: '8px',
-								border: '1px solid #fecaca',
-								background: '#fef2f2',
-								color: '#b91c1c',
-								fontWeight: 700,
-								fontSize: '0.84rem',
-								cursor: 'pointer',
-							}}
-						>
+						<button type="button" onClick={handleLogout} className="admin-logout-btn">
 							Đăng xuất
 						</button>
 					</div>
 				</header>
 
-				<main style={{ padding: '24px 28px', flex: 1 }}>{children}</main>
+				<main className="admin-content">{children}</main>
 			</div>
 		</div>
 	);

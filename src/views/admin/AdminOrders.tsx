@@ -230,28 +230,13 @@ export default function AdminOrders(): JSX.Element {
 	return (
 		<AdminLayout title="Quản lý Đơn hàng">
 			<div className="page-card" style={{ borderTop: '4px solid var(--primary)' }}>
-				<div
-					style={{
-						display: 'flex',
-						justifyContent: 'space-between',
-						alignItems: 'center',
-						flexWrap: 'wrap',
-						gap: '12px',
-						marginBottom: '20px',
-					}}
-				>
+				<div className="admin-toolbar">
 					<input
 						type="text"
 						placeholder="Tìm mã đơn, tên khách hàng..."
 						value={search}
 						onChange={(e) => setSearch(e.target.value)}
-						style={{
-							padding: '9px 14px',
-							borderRadius: '10px',
-							border: '1.5px solid var(--border)',
-							minWidth: '280px',
-							outline: 'none',
-						}}
+						className="admin-search-input"
 					/>
 
 					<button
@@ -295,130 +280,180 @@ export default function AdminOrders(): JSX.Element {
 						Đang tải danh sách đơn hàng...
 					</div>
 				) : (
-					<div className="data-table-wrap">
-						<table className="data-table">
-							<thead>
-								<tr>
-									<th>Mã đơn</th>
-									<th>Khách hàng</th>
-									<th>Số SP</th>
-									<th>Phải trả</th>
-									<th>Thanh toán</th>
-									<th>Trạng thái</th>
-									<th style={{ textAlign: 'right' }}>Thao tác</th>
-								</tr>
-							</thead>
-							<tbody>
-								{visibleOrders.map((row) => {
+					<>
+						<div className="admin-desktop-table data-table-wrap">
+							<table className="data-table">
+								<thead>
+									<tr>
+										<th>Mã đơn</th>
+										<th>Khách hàng</th>
+										<th>Số SP</th>
+										<th>Phải trả</th>
+										<th>Thanh toán</th>
+										<th>Trạng thái</th>
+										<th style={{ textAlign: 'right' }}>Thao tác</th>
+									</tr>
+								</thead>
+								<tbody>
+									{visibleOrders.map((row) => {
+										const cust = getCustomerDisplay(row);
+										const st = ORDER_STATUS_LABELS[row.trang_thai] ?? { label: row.trang_thai, tone: 'warning' };
+										return (
+											<tr key={row.id_don_hang}>
+												<td><strong>{row.ma_don_hang}</strong></td>
+												<td>
+													<div style={{ fontWeight: 700, color: 'var(--text)' }}>{cust.name}</div>
+													<div style={{ fontSize: '0.78rem', color: 'var(--text-light)' }}>
+														#{row.id_nguoi_dung} {cust.username ? `• @${cust.username}` : ''}
+													</div>
+												</td>
+												<td>{row.chi_tiet_don_hang?.length ?? 0}</td>
+												<td style={{ fontWeight: 700, color: 'var(--primary-dark)' }}>
+													{formatCurrencyVND(Number(row.tien_phai_tra ?? 0))}
+												</td>
+												<td>{row.phuong_thuc_thanh_toan ?? '—'}</td>
+												<td>
+													<span className={`status-pill ${st.tone}`}>{st.label}</span>
+												</td>
+												<td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+													<button
+														type="button"
+														onClick={() => setDetailOrder(row)}
+														style={{
+															padding: '6px 12px',
+															borderRadius: '8px',
+															border: '1px solid #0284c7',
+															background: '#f0f9ff',
+															color: '#0369a1',
+															fontWeight: 600,
+															fontSize: '0.82rem',
+															cursor: 'pointer',
+															marginRight: '6px',
+														}}
+													>
+														Chi tiết
+													</button>
+													<button
+														type="button"
+														onClick={() => openEdit(row)}
+														style={{
+															padding: '6px 12px',
+															borderRadius: '8px',
+															border: '1px solid var(--primary)',
+															background: '#fff',
+															color: 'var(--primary)',
+															fontWeight: 600,
+															fontSize: '0.82rem',
+															cursor: 'pointer',
+															marginRight: '6px',
+														}}
+													>
+														Sửa
+													</button>
+													<button
+														type="button"
+														onClick={() => handleDelete(row)}
+														style={{
+															padding: '6px 12px',
+															borderRadius: '8px',
+															border: '1px solid #fecaca',
+															background: '#fef2f2',
+															color: '#b91c1c',
+															fontWeight: 600,
+															fontSize: '0.82rem',
+															cursor: 'pointer',
+														}}
+													>
+														Xóa
+													</button>
+												</td>
+											</tr>
+										);
+									})}
+								</tbody>
+							</table>
+						</div>
+
+						<div className="admin-mobile-cards">
+							{visibleOrders.length === 0 ? (
+								<div style={{ textAlign: 'center', padding: '24px', color: 'var(--text-light)' }}>
+									Không có đơn hàng nào phù hợp
+								</div>
+							) : (
+								visibleOrders.map((row) => {
 									const cust = getCustomerDisplay(row);
 									const st = ORDER_STATUS_LABELS[row.trang_thai] ?? { label: row.trang_thai, tone: 'warning' };
 									return (
-										<tr key={row.id_don_hang}>
-											<td><strong>{row.ma_don_hang}</strong></td>
-											<td>
-												<div style={{ fontWeight: 700, color: 'var(--text)' }}>{cust.name}</div>
-												<div style={{ fontSize: '0.78rem', color: 'var(--text-light)' }}>
-													#{row.id_nguoi_dung} {cust.username ? `• @${cust.username}` : ''}
+										<div key={row.id_don_hang} className="admin-mobile-card">
+											<div className="admin-mobile-card-head">
+												<div style={{ minWidth: 0 }}>
+													<strong style={{ color: 'var(--primary-dark)' }}>{row.ma_don_hang}</strong>
+													<div style={{ fontSize: '0.82rem', fontWeight: 700, marginTop: '2px' }}>
+														{cust.name}
+													</div>
+													<div style={{ fontSize: '0.74rem', color: 'var(--text-light)' }}>
+														#{row.id_nguoi_dung} {cust.username ? `• @${cust.username}` : ''}
+													</div>
 												</div>
-											</td>
-											<td>{row.chi_tiet_don_hang?.length ?? 0}</td>
-											<td style={{ fontWeight: 700, color: 'var(--primary-dark)' }}>
-												{formatCurrencyVND(Number(row.tien_phai_tra ?? 0))}
-											</td>
-											<td>{row.phuong_thuc_thanh_toan ?? '—'}</td>
-											<td>
-												<span className={`status-pill ${st.tone}`}>{st.label}</span>
-											</td>
-											<td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+												<span className={`status-pill ${st.tone}`} style={{ flexShrink: 0 }}>
+													{st.label}
+												</span>
+											</div>
+											<div className="admin-mobile-card-rows">
+												<div className="admin-mobile-card-row">
+													<span className="admin-mobile-card-label">Số sản phẩm</span>
+													<strong>{row.chi_tiet_don_hang?.length ?? 0}</strong>
+												</div>
+												<div className="admin-mobile-card-row">
+													<span className="admin-mobile-card-label">Phải trả</span>
+													<strong style={{ color: 'var(--primary-dark)' }}>
+														{formatCurrencyVND(Number(row.tien_phai_tra ?? 0))}
+													</strong>
+												</div>
+												<div className="admin-mobile-card-row">
+													<span className="admin-mobile-card-label">Thanh toán</span>
+													<span>{row.phuong_thuc_thanh_toan ?? '—'}</span>
+												</div>
+											</div>
+											<div className="admin-mobile-card-actions">
 												<button
 													type="button"
 													onClick={() => setDetailOrder(row)}
-													style={{
-														padding: '6px 12px',
-														borderRadius: '8px',
-														border: '1px solid #0284c7',
-														background: '#f0f9ff',
-														color: '#0369a1',
-														fontWeight: 600,
-														fontSize: '0.82rem',
-														cursor: 'pointer',
-														marginRight: '6px',
-													}}
+													style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #0284c7', background: '#f0f9ff', color: '#0369a1', fontWeight: 700, fontSize: '0.84rem', cursor: 'pointer' }}
 												>
 													Chi tiết
 												</button>
 												<button
 													type="button"
 													onClick={() => openEdit(row)}
-													style={{
-														padding: '6px 12px',
-														borderRadius: '8px',
-														border: '1px solid var(--primary)',
-														background: '#fff',
-														color: 'var(--primary)',
-														fontWeight: 600,
-														fontSize: '0.82rem',
-														cursor: 'pointer',
-														marginRight: '6px',
-													}}
+													style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--primary)', background: '#fff', color: 'var(--primary)', fontWeight: 700, fontSize: '0.84rem', cursor: 'pointer' }}
 												>
 													Sửa
 												</button>
 												<button
 													type="button"
 													onClick={() => handleDelete(row)}
-													style={{
-														padding: '6px 12px',
-														borderRadius: '8px',
-														border: '1px solid #fecaca',
-														background: '#fef2f2',
-														color: '#b91c1c',
-														fontWeight: 600,
-														fontSize: '0.82rem',
-														cursor: 'pointer',
-													}}
+													style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #fecaca', background: '#fef2f2', color: '#b91c1c', fontWeight: 700, fontSize: '0.84rem', cursor: 'pointer' }}
 												>
 													Xóa
 												</button>
-											</td>
-										</tr>
+											</div>
+										</div>
 									);
-								})}
-							</tbody>
-						</table>
-					</div>
+								})
+							)}
+						</div>
+					</>
 				)}
 			</div>
 
 			{/* Modal Chi tiết Đơn hàng */}
 			{detailOrder && (
-				<div
-					style={{
-						position: 'fixed',
-						inset: 0,
-						background: 'rgba(0,0,0,0.5)',
-						display: 'flex',
-						alignItems: 'center',
-						justifyContent: 'center',
-						zIndex: 2100,
-						padding: '20px',
-					}}
-				>
-					<div
-						style={{
-							background: '#ffffff',
-							borderRadius: '16px',
-							width: '100%',
-							maxWidth: '760px',
-							maxHeight: '92vh',
-							overflowY: 'auto',
-							padding: '26px',
-							boxShadow: '0 20px 50px rgba(0,0,0,0.25)',
-						}}
-					>
-						<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
-							<div>
-								<h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text)', margin: 0 }}>
+				<div className="admin-modal-overlay" style={{ zIndex: 2100 }}>
+					<div className="admin-modal-card" style={{ maxWidth: '760px' }}>
+						<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px', marginBottom: '18px' }}>
+							<div style={{ minWidth: 0 }}>
+								<h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text)', margin: 0, wordBreak: 'break-word' }}>
 									Chi tiết đơn hàng {detailOrder.ma_don_hang}
 								</h2>
 								<div style={{ fontSize: '0.82rem', color: 'var(--text-light)' }}>
@@ -435,6 +470,7 @@ export default function AdminOrders(): JSX.Element {
 									background: '#fff',
 									fontWeight: 700,
 									cursor: 'pointer',
+									flexShrink: 0,
 								}}
 							>
 								Đóng
@@ -442,7 +478,7 @@ export default function AdminOrders(): JSX.Element {
 						</div>
 
 						{/* Thông tin khách hàng & Tổng quan tiền */}
-						<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '18px' }}>
+						<div className="admin-grid-2" style={{ marginBottom: '18px' }}>
 							<div style={{ padding: '14px', borderRadius: '12px', background: '#fffaf5', border: '1px solid var(--border)' }}>
 								<div style={{ fontWeight: 800, fontSize: '0.84rem', color: 'var(--primary-dark)', marginBottom: '6px' }}>
 									THÔNG TIN KHÁCH HÀNG
@@ -565,27 +601,8 @@ export default function AdminOrders(): JSX.Element {
 
 			{/* Modal Thêm / Sửa Đơn hàng */}
 			{modalOpen && (
-				<div
-					style={{
-						position: 'fixed',
-						inset: 0,
-						background: 'rgba(0,0,0,0.45)',
-						display: 'flex',
-						alignItems: 'center',
-						justifyContent: 'center',
-						zIndex: 2000,
-						padding: '20px',
-					}}
-				>
-					<div
-						style={{
-							background: '#ffffff',
-							borderRadius: '16px',
-							width: '100%',
-							maxWidth: '520px',
-							padding: '24px',
-						}}
-					>
+				<div className="admin-modal-overlay">
+					<div className="admin-modal-card" style={{ maxWidth: '520px' }}>
 						<h2 style={{ fontSize: '1.2rem', fontWeight: 800, marginBottom: '16px' }}>
 							{editingRow ? `Cập nhật đơn hàng ${editingRow.ma_don_hang}` : 'Tạo đơn hàng mới'}
 						</h2>
@@ -607,7 +624,7 @@ export default function AdminOrders(): JSX.Element {
 								</select>
 							</div>
 
-							<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+							<div className="admin-grid-2">
 								<div>
 									<label style={{ display: 'block', fontWeight: 700, fontSize: '0.84rem', marginBottom: '5px' }}>
 										Tổng tiền
@@ -633,7 +650,7 @@ export default function AdminOrders(): JSX.Element {
 								</div>
 							</div>
 
-							<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+							<div className="admin-grid-2">
 								<div>
 									<label style={{ display: 'block', fontWeight: 700, fontSize: '0.84rem', marginBottom: '5px' }}>
 										Phương thức thanh toán

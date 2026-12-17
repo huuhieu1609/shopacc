@@ -119,28 +119,13 @@ export default function AdminWallets(): JSX.Element {
 	return (
 		<AdminLayout title="Quản lý Số dư thành viên">
 			<div className="page-card" style={{ borderTop: '4px solid var(--primary)' }}>
-				<div
-					style={{
-						display: 'flex',
-						justifyContent: 'space-between',
-						alignItems: 'center',
-						flexWrap: 'wrap',
-						gap: '12px',
-						marginBottom: '20px',
-					}}
-				>
+				<div className="admin-toolbar">
 					<input
 						type="text"
 						placeholder="Tìm tên thành viên, username, email..."
 						value={search}
 						onChange={(e) => setSearch(e.target.value)}
-						style={{
-							padding: '9px 14px',
-							borderRadius: '10px',
-							border: '1.5px solid var(--border)',
-							minWidth: '280px',
-							outline: 'none',
-						}}
+						className="admin-search-input"
 					/>
 
 					<div
@@ -174,97 +159,152 @@ export default function AdminWallets(): JSX.Element {
 				{loading ? (
 					<div style={{ padding: '32px', textAlign: 'center', color: 'var(--text-light)' }}>Đang tải...</div>
 				) : (
-					<div className="data-table-wrap">
-						<table className="data-table">
-							<thead>
-								<tr>
-									<th>ID Ví</th>
-									<th>Thành viên</th>
-									<th>Email</th>
-									<th>Số dư hiện tại</th>
-									<th>Trạng thái</th>
-									<th style={{ textAlign: 'right' }}>Điều chỉnh số dư</th>
-								</tr>
-							</thead>
-							<tbody>
-								{visibleWallets.map((w) => (
-									<tr key={w.id_vi_tien}>
-										<td><strong>#{w.id_vi_tien}</strong></td>
-										<td>
-											<div style={{ fontWeight: 700 }}>{w.nguoi_dung?.ho_so?.ho_ten || w.nguoi_dung?.ten_dang_nhap || `#${w.id_nguoi_dung}`}</div>
-											<div style={{ fontSize: '0.78rem', color: 'var(--text-light)' }}>@{w.nguoi_dung?.ten_dang_nhap ?? '—'}</div>
-										</td>
-										<td>{w.nguoi_dung?.email ?? '—'}</td>
-										<td style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--success)' }}>
-											{formatCurrencyVND(Number(w.so_du ?? 0))}
-										</td>
-										<td>
-											<span className="status-pill success">{w.trang_thai}</span>
-										</td>
-										<td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-											<button
-												type="button"
-												onClick={() => openAdjust(w, 'cong')}
-												style={{
-													padding: '6px 12px',
-													borderRadius: '8px',
-													border: '1px solid #10b981',
-													background: '#ecfdf5',
-													color: '#065f46',
-													fontWeight: 700,
-													fontSize: '0.82rem',
-													cursor: 'pointer',
-													marginRight: '6px',
-												}}
-											>
-												+ Cộng tiền
-											</button>
-											<button
-												type="button"
-												onClick={() => openAdjust(w, 'tru')}
-												style={{
-													padding: '6px 12px',
-													borderRadius: '8px',
-													border: '1px solid #fecaca',
-													background: '#fef2f2',
-													color: '#b91c1c',
-													fontWeight: 700,
-													fontSize: '0.82rem',
-													cursor: 'pointer',
-													marginRight: '6px',
-												}}
-											>
-												- Trừ tiền
-											</button>
-											<button
-												type="button"
-												onClick={() => setHistoryWallet(w)}
-												style={{
-													padding: '6px 12px',
-													borderRadius: '8px',
-													border: '1px solid #0284c7',
-													background: '#f0f9ff',
-													color: '#0369a1',
-													fontWeight: 600,
-													fontSize: '0.82rem',
-													cursor: 'pointer',
-												}}
-											>
-												Lịch sử ({w.giao_dich?.length ?? 0})
-											</button>
-										</td>
+					<>
+						<div className="admin-desktop-table data-table-wrap">
+							<table className="data-table">
+								<thead>
+									<tr>
+										<th>ID Ví</th>
+										<th>Thành viên</th>
+										<th>Email</th>
+										<th>Số dư hiện tại</th>
+										<th>Trạng thái</th>
+										<th style={{ textAlign: 'right' }}>Điều chỉnh số dư</th>
 									</tr>
-								))}
-							</tbody>
-						</table>
-					</div>
+								</thead>
+								<tbody>
+									{visibleWallets.map((w) => (
+										<tr key={w.id_vi_tien}>
+											<td><strong>#{w.id_vi_tien}</strong></td>
+											<td>
+												<div style={{ fontWeight: 700 }}>{w.nguoi_dung?.ho_so?.ho_ten || w.nguoi_dung?.ten_dang_nhap || `#${w.id_nguoi_dung}`}</div>
+												<div style={{ fontSize: '0.78rem', color: 'var(--text-light)' }}>@{w.nguoi_dung?.ten_dang_nhap ?? '—'}</div>
+											</td>
+											<td>{w.nguoi_dung?.email ?? '—'}</td>
+											<td style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--success)' }}>
+												{formatCurrencyVND(Number(w.so_du ?? 0))}
+											</td>
+											<td>
+												<span className="status-pill success">{w.trang_thai}</span>
+											</td>
+											<td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+												<button
+													type="button"
+													onClick={() => openAdjust(w, 'cong')}
+													style={{
+														padding: '6px 12px',
+														borderRadius: '8px',
+														border: '1px solid #10b981',
+														background: '#ecfdf5',
+														color: '#065f46',
+														fontWeight: 700,
+														fontSize: '0.82rem',
+														cursor: 'pointer',
+														marginRight: '6px',
+													}}
+												>
+													+ Cộng tiền
+												</button>
+												<button
+													type="button"
+													onClick={() => openAdjust(w, 'tru')}
+													style={{
+														padding: '6px 12px',
+														borderRadius: '8px',
+														border: '1px solid #fecaca',
+														background: '#fef2f2',
+														color: '#b91c1c',
+														fontWeight: 700,
+														fontSize: '0.82rem',
+														cursor: 'pointer',
+														marginRight: '6px',
+													}}
+												>
+													- Trừ tiền
+												</button>
+												<button
+													type="button"
+													onClick={() => setHistoryWallet(w)}
+													style={{
+														padding: '6px 12px',
+														borderRadius: '8px',
+														border: '1px solid #0284c7',
+														background: '#f0f9ff',
+														color: '#0369a1',
+														fontWeight: 600,
+														fontSize: '0.82rem',
+														cursor: 'pointer',
+													}}
+												>
+													Lịch sử ({w.giao_dich?.length ?? 0})
+												</button>
+											</td>
+										</tr>
+									))}
+								</tbody>
+							</table>
+						</div>
+
+						<div className="admin-mobile-cards">
+							{visibleWallets.map((w) => (
+								<div key={w.id_vi_tien} className="admin-mobile-card">
+									<div className="admin-mobile-card-head">
+										<div style={{ minWidth: 0 }}>
+											<div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-light)' }}>
+												Ví #{w.id_vi_tien} • @{w.nguoi_dung?.ten_dang_nhap ?? '—'}
+											</div>
+											<div style={{ fontWeight: 700, fontSize: '0.92rem' }}>
+												{w.nguoi_dung?.ho_so?.ho_ten || w.nguoi_dung?.ten_dang_nhap || `#${w.id_nguoi_dung}`}
+											</div>
+										</div>
+										<span className="status-pill success">{w.trang_thai}</span>
+									</div>
+									<div className="admin-mobile-card-rows">
+										<div className="admin-mobile-card-row">
+											<span className="admin-mobile-card-label">Email</span>
+											<span style={{ wordBreak: 'break-all' }}>{w.nguoi_dung?.email ?? '—'}</span>
+										</div>
+										<div className="admin-mobile-card-row">
+											<span className="admin-mobile-card-label">Số dư hiện tại</span>
+											<strong style={{ color: 'var(--success)', fontSize: '1rem' }}>
+												{formatCurrencyVND(Number(w.so_du ?? 0))}
+											</strong>
+										</div>
+									</div>
+									<div className="admin-mobile-card-actions">
+										<button
+											type="button"
+											onClick={() => openAdjust(w, 'cong')}
+											style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #10b981', background: '#ecfdf5', color: '#065f46', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer' }}
+										>
+											+ Cộng tiền
+										</button>
+										<button
+											type="button"
+											onClick={() => openAdjust(w, 'tru')}
+											style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #fecaca', background: '#fef2f2', color: '#b91c1c', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer' }}
+										>
+											- Trừ tiền
+										</button>
+										<button
+											type="button"
+											onClick={() => setHistoryWallet(w)}
+											style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #0284c7', background: '#f0f9ff', color: '#0369a1', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer' }}
+										>
+											Lịch sử ({w.giao_dich?.length ?? 0})
+										</button>
+									</div>
+								</div>
+							))}
+						</div>
+					</>
 				)}
 			</div>
 
 			{/* Modal Cộng / Trừ tiền */}
 			{adjustWallet && (
-				<div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: '20px' }}>
-					<div style={{ background: '#fff', borderRadius: '16px', width: '100%', maxWidth: '460px', padding: '24px' }}>
+				<div className="admin-modal-overlay">
+					<div className="admin-modal-card" style={{ maxWidth: '460px' }}>
 						<h2 style={{ fontSize: '1.15rem', fontWeight: 800, marginBottom: '6px' }}>
 							{hanhDong === 'cong' ? 'Cộng tiền vào ví' : 'Trừ tiền từ ví'}
 						</h2>
@@ -345,9 +385,9 @@ export default function AdminWallets(): JSX.Element {
 
 			{/* Modal Lịch sử giao dịch ví */}
 			{historyWallet && (
-				<div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2100, padding: '20px' }}>
-					<div style={{ background: '#fff', borderRadius: '16px', width: '100%', maxWidth: '720px', maxHeight: '90vh', overflowY: 'auto', padding: '24px' }}>
-						<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+				<div className="admin-modal-overlay" style={{ zIndex: 2100 }}>
+					<div className="admin-modal-card" style={{ maxWidth: '720px' }}>
+						<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
 							<h2 style={{ fontSize: '1.15rem', fontWeight: 800, margin: 0 }}>
 								Biến động số dư: {historyWallet.nguoi_dung?.ho_so?.ho_ten || historyWallet.nguoi_dung?.ten_dang_nhap}
 							</h2>

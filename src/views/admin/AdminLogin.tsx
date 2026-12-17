@@ -66,7 +66,7 @@ export default function AdminLogin(): JSX.Element {
 				display: 'flex',
 				alignItems: 'center',
 				justifyContent: 'center',
-				padding: '24px',
+				padding: '16px',
 			}}
 		>
 			<div
@@ -75,9 +75,10 @@ export default function AdminLogin(): JSX.Element {
 					borderRadius: '18px',
 					width: '100%',
 					maxWidth: '420px',
-					padding: '36px 32px',
+					padding: '28px 22px',
 					borderTop: '4px solid var(--primary)',
 					boxShadow: '0 20px 50px rgba(0,0,0,0.35)',
+					boxSizing: 'border-box',
 				}}
 			>
 				<div style={{ marginBottom: '24px' }}>

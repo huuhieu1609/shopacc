@@ -125,17 +125,10 @@ export default function AdminDashboard(): JSX.Element {
 			) : (
 				<>
 					{/* Hàng 1: Thống kê Tài chính */}
-					<div
-						style={{
-							display: 'grid',
-							gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-							gap: '16px',
-							marginBottom: '18px',
-						}}
-					>
+					<div className="admin-dashboard-kpis">
 						<div className="page-card" style={{ borderTop: '4px solid var(--primary)', padding: '20px' }}>
 							<div style={{ fontSize: '0.78rem', color: 'var(--text-light)', fontWeight: 700 }}>TỔNG DOANH THU</div>
-							<div style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--primary-dark)', marginTop: '6px' }}>
+							<div style={{ fontSize: 'clamp(1.2rem, 4vw, 1.65rem)', fontWeight: 800, color: 'var(--primary-dark)', marginTop: '6px' }}>
 								{formatCurrencyVND(stats.doanh_thu.tong)}
 							</div>
 							<div style={{ fontSize: '0.8rem', color: 'var(--text-light)', marginTop: '4px' }}>
@@ -145,7 +138,7 @@ export default function AdminDashboard(): JSX.Element {
 
 						<div className="page-card" style={{ borderTop: '4px solid #10b981', padding: '20px' }}>
 							<div style={{ fontSize: '0.78rem', color: 'var(--text-light)', fontWeight: 700 }}>TỔNG TIỀN NẠP THÀNH CÔNG</div>
-							<div style={{ fontSize: '1.65rem', fontWeight: 800, color: '#059669', marginTop: '6px' }}>
+							<div style={{ fontSize: 'clamp(1.2rem, 4vw, 1.65rem)', fontWeight: 800, color: '#059669', marginTop: '6px' }}>
 								{formatCurrencyVND(stats.doanh_thu.tong_nap)}
 							</div>
 							<div style={{ fontSize: '0.8rem', color: 'var(--text-light)', marginTop: '4px' }}>
@@ -155,7 +148,7 @@ export default function AdminDashboard(): JSX.Element {
 
 						<div className="page-card" style={{ borderTop: '4px solid #0284c7', padding: '20px' }}>
 							<div style={{ fontSize: '0.78rem', color: 'var(--text-light)', fontWeight: 700 }}>ĐƠN HÀNG ({stats.don_hang.tong})</div>
-							<div style={{ fontSize: '1.65rem', fontWeight: 800, color: '#0369a1', marginTop: '6px' }}>
+							<div style={{ fontSize: 'clamp(1.2rem, 4vw, 1.65rem)', fontWeight: 800, color: '#0369a1', marginTop: '6px' }}>
 								{stats.don_hang.hoan_thanh} hoàn thành
 							</div>
 							<div style={{ fontSize: '0.8rem', color: 'var(--text-light)', marginTop: '4px' }}>
@@ -165,7 +158,7 @@ export default function AdminDashboard(): JSX.Element {
 
 						<div className="page-card" style={{ borderTop: '4px solid #f59e0b', padding: '20px' }}>
 							<div style={{ fontSize: '0.78rem', color: 'var(--text-light)', fontWeight: 700 }}>KHO TÀI KHOẢN ({stats.kho_tai_khoan.tong})</div>
-							<div style={{ fontSize: '1.65rem', fontWeight: 800, color: '#d97706', marginTop: '6px' }}>
+							<div style={{ fontSize: 'clamp(1.2rem, 4vw, 1.65rem)', fontWeight: 800, color: '#d97706', marginTop: '6px' }}>
 								{stats.kho_tai_khoan.trong_kho} trong kho
 							</div>
 							<div style={{ fontSize: '0.8rem', color: 'var(--text-light)', marginTop: '4px' }}>
@@ -175,14 +168,7 @@ export default function AdminDashboard(): JSX.Element {
 					</div>
 
 					{/* Hàng 2: Thống kê Hệ thống chi tiết */}
-					<div
-						style={{
-							display: 'grid',
-							gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
-							gap: '12px',
-							marginBottom: '22px',
-						}}
-					>
+					<div className="admin-dashboard-mini">
 						{[
 							{ label: 'Trò chơi', val: stats.he_thong.tro_choi },
 							{ label: 'Danh mục', val: stats.he_thong.danh_muc },
@@ -207,7 +193,7 @@ export default function AdminDashboard(): JSX.Element {
 					</div>
 
 					{/* Hàng 3: Đơn hàng gần nhất & Nạp tiền gần nhất */}
-					<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: '20px', marginBottom: '22px' }}>
+					<div className="admin-dashboard-tables">
 						<div className="page-card" style={{ padding: '20px' }}>
 							<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
 								<h2 style={{ fontSize: '1.05rem', fontWeight: 800, margin: 0 }}>Đơn hàng gần nhất</h2>
@@ -215,7 +201,7 @@ export default function AdminDashboard(): JSX.Element {
 									Xem tất cả →
 								</Link>
 							</div>
-							<div className="data-table-wrap">
+							<div className="admin-desktop-table data-table-wrap">
 								<table className="data-table">
 									<thead>
 										<tr>
@@ -237,6 +223,26 @@ export default function AdminDashboard(): JSX.Element {
 									</tbody>
 								</table>
 							</div>
+							<div className="admin-mobile-cards">
+								{stats.don_hang_gan_nhat.map((o) => (
+									<div key={o.id_don_hang} className="admin-mobile-card">
+										<div className="admin-mobile-card-head">
+											<strong>{o.ma_don_hang}</strong>
+											<span className="status-pill warning">{o.trang_thai}</span>
+										</div>
+										<div className="admin-mobile-card-rows">
+											<div className="admin-mobile-card-row">
+												<span className="admin-mobile-card-label">Khách hàng</span>
+												<span>{o.nguoi_dung?.ho_so?.ho_ten || o.nguoi_dung?.ten_dang_nhap || '—'}</span>
+											</div>
+											<div className="admin-mobile-card-row">
+												<span className="admin-mobile-card-label">Số tiền</span>
+												<strong style={{ color: 'var(--primary-dark)' }}>{formatCurrencyVND(Number(o.tien_phai_tra))}</strong>
+											</div>
+										</div>
+									</div>
+								))}
+							</div>
 						</div>
 
 						<div className="page-card" style={{ padding: '20px' }}>
@@ -246,7 +252,7 @@ export default function AdminDashboard(): JSX.Element {
 									Xem tất cả →
 								</Link>
 							</div>
-							<div className="data-table-wrap">
+							<div className="admin-desktop-table data-table-wrap">
 								<table className="data-table">
 									<thead>
 										<tr>
@@ -272,6 +278,28 @@ export default function AdminDashboard(): JSX.Element {
 									</tbody>
 								</table>
 							</div>
+							<div className="admin-mobile-cards">
+								{stats.nap_tien_gan_nhat.map((d) => (
+									<div key={d.id_nap_tien} className="admin-mobile-card">
+										<div className="admin-mobile-card-head">
+											<strong style={{ wordBreak: 'break-all' }}>{d.ma_giao_dich}</strong>
+											<span className={`status-pill ${d.trang_thai === 'thanh_cong' ? 'success' : 'warning'}`}>
+												{d.trang_thai}
+											</span>
+										</div>
+										<div className="admin-mobile-card-rows">
+											<div className="admin-mobile-card-row">
+												<span className="admin-mobile-card-label">Thành viên</span>
+												<span>{d.nguoi_dung?.ho_so?.ho_ten || d.nguoi_dung?.ten_dang_nhap || '—'}</span>
+											</div>
+											<div className="admin-mobile-card-row">
+												<span className="admin-mobile-card-label">Số tiền</span>
+												<strong style={{ color: 'var(--success)' }}>+{formatCurrencyVND(Number(d.so_tien))}</strong>
+											</div>
+										</div>
+									</div>
+								))}
+							</div>
 						</div>
 					</div>
 				</>
@@ -282,7 +310,7 @@ export default function AdminDashboard(): JSX.Element {
 				<h2 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text)', marginBottom: '14px' }}>
 					Truy cập nhanh phân hệ quản trị
 				</h2>
-				<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '12px' }}>
+				<div className="admin-dashboard-modules">
 					{MODULES.map((m) => (
 						<Link
 							key={m.to}

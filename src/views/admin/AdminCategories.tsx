@@ -202,13 +202,13 @@ export default function AdminCategories(): JSX.Element {
 	return (
 		<AdminLayout title="Quản lý Danh mục">
 			<div className="page-card" style={{ borderTop: '4px solid var(--primary)' }}>
-				<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' }}>
+				<div className="admin-toolbar">
 					<input
 						type="text"
 						placeholder="Tìm tên danh mục, slug..."
 						value={search}
 						onChange={(e) => setSearch(e.target.value)}
-						style={{ padding: '9px 14px', borderRadius: '10px', border: '1.5px solid var(--border)', minWidth: '260px', outline: 'none' }}
+						className="admin-search-input"
 					/>
 
 					<button
@@ -239,95 +239,177 @@ export default function AdminCategories(): JSX.Element {
 				{loading ? (
 					<div style={{ padding: '32px', textAlign: 'center', color: 'var(--text-light)' }}>Đang tải...</div>
 				) : (
-					<div className="data-table-wrap">
-						<table className="data-table">
-							<thead>
-								<tr>
-									<th>ID</th>
-									<th>Hình ảnh</th>
-									<th>Tên danh mục</th>
-									<th>Danh mục cha</th>
-									<th>Slug</th>
-									<th>Thứ tự</th>
-									<th>Trạng thái</th>
-									<th style={{ textAlign: 'right' }}>Thao tác</th>
-								</tr>
-							</thead>
-							<tbody>
-								{visibleRows.map((row) => {
+					<>
+						<div className="admin-desktop-table data-table-wrap">
+							<table className="data-table">
+								<thead>
+									<tr>
+										<th>ID</th>
+										<th>Hình ảnh</th>
+										<th>Tên danh mục</th>
+										<th>Danh mục cha</th>
+										<th>Slug</th>
+										<th>Thứ tự</th>
+										<th>Trạng thái</th>
+										<th style={{ textAlign: 'right' }}>Thao tác</th>
+									</tr>
+								</thead>
+								<tbody>
+									{visibleRows.map((row) => {
+										const isActive = row.trang_thai === 'hoat_dong';
+										const thumb =
+											row.anh_danh_muc && !row.anh_danh_muc.includes('cdn.shopacc.vn')
+												? row.anh_danh_muc
+												: FALLBACK_CAT_IMG;
+										return (
+											<tr key={row.id_danh_muc}>
+												<td><strong>#{row.id_danh_muc}</strong></td>
+												<td>
+													<img
+														src={thumb}
+														alt={row.ten_danh_muc}
+														style={{
+															width: '64px',
+															height: '42px',
+															objectFit: 'cover',
+															borderRadius: '6px',
+															border: '1px solid var(--border)',
+															display: 'block',
+														}}
+													/>
+												</td>
+												<td style={{ fontWeight: 700 }}>{row.ten_danh_muc}</td>
+												<td>{getParentName(row)}</td>
+												<td>{row.slug}</td>
+												<td>{row.thu_tu}</td>
+												<td>
+													<button
+														type="button"
+														onClick={() => handleToggleStatus(row)}
+														style={{
+															padding: '6px 14px',
+															borderRadius: '999px',
+															border: isActive ? '1px solid #10b981' : '1px solid #d1d5db',
+															background: isActive ? '#d1fae5' : '#f3f4f6',
+															color: isActive ? '#065f46' : '#6b7280',
+															fontWeight: 700,
+															fontSize: '0.8rem',
+															cursor: 'pointer',
+														}}
+													>
+														{isActive ? 'Hoạt động' : 'Tạm tắt'}
+													</button>
+												</td>
+												<td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+													<button
+														type="button"
+														onClick={() => openEdit(row)}
+														style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--primary)', background: '#fff', color: 'var(--primary)', fontWeight: 600, fontSize: '0.82rem', cursor: 'pointer', marginRight: '6px' }}
+													>
+														Sửa
+													</button>
+													<button
+														type="button"
+														onClick={() => handleDelete(row)}
+														style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #fecaca', background: '#fef2f2', color: '#b91c1c', fontWeight: 600, fontSize: '0.82rem', cursor: 'pointer' }}
+													>
+														Xóa
+													</button>
+												</td>
+											</tr>
+										);
+									})}
+								</tbody>
+							</table>
+						</div>
+
+						<div className="admin-mobile-cards">
+							{visibleRows.length === 0 ? (
+								<div style={{ textAlign: 'center', padding: '24px', color: 'var(--text-light)' }}>
+									Không có danh mục nào phù hợp
+								</div>
+							) : (
+								visibleRows.map((row) => {
 									const isActive = row.trang_thai === 'hoat_dong';
 									const thumb =
 										row.anh_danh_muc && !row.anh_danh_muc.includes('cdn.shopacc.vn')
 											? row.anh_danh_muc
 											: FALLBACK_CAT_IMG;
 									return (
-										<tr key={row.id_danh_muc}>
-											<td><strong>#{row.id_danh_muc}</strong></td>
-											<td>
-												<img
-													src={thumb}
-													alt={row.ten_danh_muc}
-													style={{
-														width: '64px',
-														height: '42px',
-														objectFit: 'cover',
-														borderRadius: '6px',
-														border: '1px solid var(--border)',
-														display: 'block',
-													}}
-												/>
-											</td>
-											<td style={{ fontWeight: 700 }}>{row.ten_danh_muc}</td>
-											<td>{getParentName(row)}</td>
-											<td>{row.slug}</td>
-											<td>{row.thu_tu}</td>
-											<td>
+										<div key={row.id_danh_muc} className="admin-mobile-card">
+											<div className="admin-mobile-card-head">
+												<div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+													<img
+														src={thumb}
+														alt={row.ten_danh_muc}
+														style={{ width: '56px', height: '42px', objectFit: 'cover', borderRadius: '8px', border: '1px solid var(--border)', flexShrink: 0 }}
+													/>
+													<div style={{ minWidth: 0 }}>
+														<div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-light)' }}>
+															#{row.id_danh_muc} • Thứ tự {row.thu_tu}
+														</div>
+														<div style={{ fontWeight: 700, fontSize: '0.92rem', wordBreak: 'break-word' }}>
+															{row.ten_danh_muc}
+														</div>
+													</div>
+												</div>
 												<button
 													type="button"
 													onClick={() => handleToggleStatus(row)}
 													style={{
-														padding: '6px 14px',
+														padding: '4px 10px',
 														borderRadius: '999px',
 														border: isActive ? '1px solid #10b981' : '1px solid #d1d5db',
 														background: isActive ? '#d1fae5' : '#f3f4f6',
 														color: isActive ? '#065f46' : '#6b7280',
 														fontWeight: 700,
-														fontSize: '0.8rem',
+														fontSize: '0.74rem',
 														cursor: 'pointer',
+														flexShrink: 0,
 													}}
 												>
 													{isActive ? 'Hoạt động' : 'Tạm tắt'}
 												</button>
-											</td>
-											<td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+											</div>
+											<div className="admin-mobile-card-rows">
+												<div className="admin-mobile-card-row">
+													<span className="admin-mobile-card-label">Danh mục cha</span>
+													<span style={{ fontWeight: 600 }}>{getParentName(row)}</span>
+												</div>
+												<div className="admin-mobile-card-row">
+													<span className="admin-mobile-card-label">Slug</span>
+													<span style={{ wordBreak: 'break-all', fontSize: '0.8rem' }}>{row.slug}</span>
+												</div>
+											</div>
+											<div className="admin-mobile-card-actions">
 												<button
 													type="button"
 													onClick={() => openEdit(row)}
-													style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--primary)', background: '#fff', color: 'var(--primary)', fontWeight: 600, fontSize: '0.82rem', cursor: 'pointer', marginRight: '6px' }}
+													style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--primary)', background: '#fff', color: 'var(--primary)', fontWeight: 700, fontSize: '0.84rem', cursor: 'pointer' }}
 												>
 													Sửa
 												</button>
 												<button
 													type="button"
 													onClick={() => handleDelete(row)}
-													style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #fecaca', background: '#fef2f2', color: '#b91c1c', fontWeight: 600, fontSize: '0.82rem', cursor: 'pointer' }}
+													style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #fecaca', background: '#fef2f2', color: '#b91c1c', fontWeight: 700, fontSize: '0.84rem', cursor: 'pointer' }}
 												>
 													Xóa
 												</button>
-											</td>
-										</tr>
+											</div>
+										</div>
 									);
-								})}
-							</tbody>
-						</table>
-					</div>
+								})
+							)}
+						</div>
+					</>
 				)}
 			</div>
 
 			{/* Modal Thêm / Sửa Danh mục */}
 			{modalOpen && (
-				<div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: '20px' }}>
-					<div style={{ background: '#fff', borderRadius: '16px', width: '100%', maxWidth: '540px', maxHeight: '90vh', overflowY: 'auto', padding: '24px' }}>
+				<div className="admin-modal-overlay">
+					<div className="admin-modal-card" style={{ maxWidth: '540px' }}>
 						<h2 style={{ fontSize: '1.2rem', fontWeight: 800, marginBottom: '16px' }}>
 							{editingRow ? `Cập nhật danh mục #${editingRow.id_danh_muc}` : 'Thêm danh mục mới'}
 						</h2>
@@ -442,7 +524,7 @@ export default function AdminCategories(): JSX.Element {
 								</select>
 							</div>
 
-							<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+							<div className="admin-grid-2">
 								<div>
 									<label style={{ display: 'block', fontWeight: 700, fontSize: '0.84rem', marginBottom: '5px' }}>
 										Slug (để trống tự tạo)

@@ -348,29 +348,14 @@ export default function AdminAccounts(): JSX.Element {
 	return (
 		<AdminLayout title="Kho Tài khoản Game">
 			<div className="page-card" style={{ borderTop: '4px solid var(--primary)' }}>
-				<div
-					style={{
-						display: 'flex',
-						justifyContent: 'space-between',
-						alignItems: 'center',
-						flexWrap: 'wrap',
-						gap: '12px',
-						marginBottom: '18px',
-					}}
-				>
-					<div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+				<div className="admin-toolbar">
+					<div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', flex: 1, minWidth: 0 }}>
 						<input
 							type="text"
 							placeholder="Tìm theo ID, sản phẩm, danh mục..."
 							value={search}
 							onChange={(e) => setSearch(e.target.value)}
-							style={{
-								padding: '9px 14px',
-								borderRadius: '10px',
-								border: '1.5px solid var(--border)',
-								minWidth: '250px',
-								outline: 'none',
-							}}
+							className="admin-search-input"
 						/>
 
 						<div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
@@ -463,71 +448,134 @@ export default function AdminAccounts(): JSX.Element {
 						Đang tải kho tài khoản...
 					</div>
 				) : (
-					<div className="data-table-wrap">
-						<table className="data-table">
-							<thead>
-								<tr>
-									<th>ID</th>
-									<th>Danh mục</th>
-									<th>Sản phẩm</th>
-									<th>Loại / Ảnh</th>
-									<th>Giá nhập</th>
-									<th>Trạng thái</th>
-									<th style={{ textAlign: 'right' }}>Thao tác</th>
-								</tr>
-							</thead>
-							<tbody>
-								{visibleAccounts.map((row) => {
+					<>
+						<div className="admin-desktop-table data-table-wrap">
+							<table className="data-table">
+								<thead>
+									<tr>
+										<th>ID</th>
+										<th>Danh mục</th>
+										<th>Sản phẩm</th>
+										<th>Loại / Ảnh</th>
+										<th>Giá nhập</th>
+										<th>Trạng thái</th>
+										<th style={{ textAlign: 'right' }}>Thao tác</th>
+									</tr>
+								</thead>
+								<tbody>
+									{visibleAccounts.map((row) => {
+										const imgCount = row.anh?.length ?? 0;
+										return (
+											<tr key={row.id_tai_khoan_game}>
+												<td><strong>#{row.id_tai_khoan_game}</strong></td>
+												<td>{row.san_pham?.danh_muc?.ten_danh_muc ?? '—'}</td>
+												<td style={{ maxWidth: '280px', fontWeight: 600 }}>{row.san_pham?.ten_san_pham ?? `#${row.id_san_pham}`}</td>
+												<td>
+													<span className={`status-pill ${imgCount > 0 ? 'warning' : 'success'}`}>
+														{imgCount > 0 ? `Acc Danh mục (${imgCount} ảnh)` : 'Acc Random'}
+													</span>
+												</td>
+												<td>{formatCurrencyVND(Number(row.gia_nhap ?? 0))}</td>
+												<td>
+													{(() => {
+														const st = ACCOUNT_STATUS_LABELS[row.trang_thai] ?? {
+															label: row.trang_thai,
+															tone: 'warning',
+														};
+														return <span className={`status-pill ${st.tone}`}>{st.label}</span>;
+													})()}
+												</td>
+												<td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+													<button
+														type="button"
+														onClick={() => openEdit(row)}
+														style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--primary)', background: '#fff', color: 'var(--primary)', fontWeight: 600, fontSize: '0.82rem', cursor: 'pointer', marginRight: '6px' }}
+													>
+														Sửa
+													</button>
+													<button
+														type="button"
+														onClick={() => handleDelete(row)}
+														style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #fecaca', background: '#fef2f2', color: '#b91c1c', fontWeight: 600, fontSize: '0.82rem', cursor: 'pointer' }}
+													>
+														Xóa
+													</button>
+												</td>
+											</tr>
+										);
+									})}
+								</tbody>
+							</table>
+						</div>
+
+						<div className="admin-mobile-cards">
+							{visibleAccounts.length === 0 ? (
+								<div style={{ textAlign: 'center', padding: '24px', color: 'var(--text-light)' }}>
+									Không có tài khoản nào phù hợp
+								</div>
+							) : (
+								visibleAccounts.map((row) => {
 									const imgCount = row.anh?.length ?? 0;
+									const st = ACCOUNT_STATUS_LABELS[row.trang_thai] ?? {
+										label: row.trang_thai,
+										tone: 'warning',
+									};
 									return (
-										<tr key={row.id_tai_khoan_game}>
-											<td><strong>#{row.id_tai_khoan_game}</strong></td>
-											<td>{row.san_pham?.danh_muc?.ten_danh_muc ?? '—'}</td>
-											<td style={{ maxWidth: '280px', fontWeight: 600 }}>{row.san_pham?.ten_san_pham ?? `#${row.id_san_pham}`}</td>
-											<td>
-												<span className={`status-pill ${imgCount > 0 ? 'warning' : 'success'}`}>
-													{imgCount > 0 ? `Acc Danh mục (${imgCount} ảnh)` : 'Acc Random'}
+										<div key={row.id_tai_khoan_game} className="admin-mobile-card">
+											<div className="admin-mobile-card-head">
+												<div style={{ minWidth: 0 }}>
+													<div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-light)' }}>
+														#{row.id_tai_khoan_game} • {row.san_pham?.danh_muc?.ten_danh_muc ?? '—'}
+													</div>
+													<div style={{ fontWeight: 700, fontSize: '0.9rem', wordBreak: 'break-word' }}>
+														{row.san_pham?.ten_san_pham ?? `#${row.id_san_pham}`}
+													</div>
+												</div>
+												<span className={`status-pill ${st.tone}`} style={{ flexShrink: 0 }}>
+													{st.label}
 												</span>
-											</td>
-											<td>{formatCurrencyVND(Number(row.gia_nhap ?? 0))}</td>
-											<td>
-												{(() => {
-													const st = ACCOUNT_STATUS_LABELS[row.trang_thai] ?? {
-														label: row.trang_thai,
-														tone: 'warning',
-													};
-													return <span className={`status-pill ${st.tone}`}>{st.label}</span>;
-												})()}
-											</td>
-											<td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+											</div>
+											<div className="admin-mobile-card-rows">
+												<div className="admin-mobile-card-row">
+													<span className="admin-mobile-card-label">Loại</span>
+													<span className={`status-pill ${imgCount > 0 ? 'warning' : 'success'}`}>
+														{imgCount > 0 ? `Acc Danh mục (${imgCount} ảnh)` : 'Acc Random'}
+													</span>
+												</div>
+												<div className="admin-mobile-card-row">
+													<span className="admin-mobile-card-label">Giá nhập</span>
+													<strong>{formatCurrencyVND(Number(row.gia_nhap ?? 0))}</strong>
+												</div>
+											</div>
+											<div className="admin-mobile-card-actions">
 												<button
 													type="button"
 													onClick={() => openEdit(row)}
-													style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--primary)', background: '#fff', color: 'var(--primary)', fontWeight: 600, fontSize: '0.82rem', cursor: 'pointer', marginRight: '6px' }}
+													style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--primary)', background: '#fff', color: 'var(--primary)', fontWeight: 700, fontSize: '0.84rem', cursor: 'pointer' }}
 												>
 													Sửa
 												</button>
 												<button
 													type="button"
 													onClick={() => handleDelete(row)}
-													style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #fecaca', background: '#fef2f2', color: '#b91c1c', fontWeight: 600, fontSize: '0.82rem', cursor: 'pointer' }}
+													style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #fecaca', background: '#fef2f2', color: '#b91c1c', fontWeight: 700, fontSize: '0.84rem', cursor: 'pointer' }}
 												>
 													Xóa
 												</button>
-											</td>
-										</tr>
+											</div>
+										</div>
 									);
-								})}
-							</tbody>
-						</table>
-					</div>
+								})
+							)}
+						</div>
+					</>
 				)}
 			</div>
 
 			{/* Modal Nhập kho nhiều tài khoản / Sửa tài khoản */}
 			{modalOpen && (
-				<div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: '20px' }}>
-					<div style={{ background: '#ffffff', borderRadius: '16px', width: '100%', maxWidth: '680px', maxHeight: '92vh', overflowY: 'auto', padding: '26px', boxShadow: '0 20px 50px rgba(0,0,0,0.25)' }}>
+				<div className="admin-modal-overlay">
+					<div className="admin-modal-card" style={{ maxWidth: '680px' }}>
 						<h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text)', marginBottom: '18px' }}>
 							{editingRow ? `Cập nhật Tài khoản #${editingRow.id_tai_khoan_game}` : 'Nhập kho nhiều tài khoản'}
 						</h2>
@@ -538,7 +586,7 @@ export default function AdminAccounts(): JSX.Element {
 								<label style={{ display: 'block', fontWeight: 700, fontSize: '0.84rem', marginBottom: '6px' }}>
 									Loại tài khoản
 								</label>
-								<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+								<div className="admin-grid-2">
 									<button
 										type="button"
 										onClick={() => setLoaiAcc('random')}
@@ -573,7 +621,7 @@ export default function AdminAccounts(): JSX.Element {
 							{/* Chế độ Sản phẩm khi Thêm mới: Tự ghi tên sản phẩm mới hoặc chọn SP có sẵn */}
 							{!editingRow && (
 								<div>
-									<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+									<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
 										<label style={{ fontWeight: 700, fontSize: '0.84rem' }}>Thông tin sản phẩm</label>
 										<div style={{ display: 'flex', gap: '6px' }}>
 											<button
@@ -613,7 +661,7 @@ export default function AdminAccounts(): JSX.Element {
 
 									{productMode === 'new' ? (
 										<div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '14px', borderRadius: '12px', background: '#fffaf5', border: '1px solid var(--border)' }}>
-											<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+											<div className="admin-grid-2">
 												<div>
 													<label style={{ display: 'block', fontWeight: 700, fontSize: '0.8rem', marginBottom: '4px' }}>Trò chơi</label>
 													<select
@@ -656,7 +704,7 @@ export default function AdminAccounts(): JSX.Element {
 												/>
 											</div>
 
-											<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+											<div className="admin-grid-2">
 												<div>
 													<label style={{ display: 'block', fontWeight: 700, fontSize: '0.8rem', marginBottom: '4px' }}>Giá bán (VNĐ)</label>
 													<input
@@ -767,7 +815,7 @@ export default function AdminAccounts(): JSX.Element {
 									/>
 								</div>
 							) : (
-								<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+								<div className="admin-grid-2">
 									<div>
 										<label style={{ display: 'block', fontWeight: 700, fontSize: '0.84rem', marginBottom: '5px' }}>Tên đăng nhập mới</label>
 										<input
@@ -820,7 +868,7 @@ export default function AdminAccounts(): JSX.Element {
 								</div>
 							)}
 
-							<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+							<div className="admin-grid-2">
 								<div>
 									<label style={{ display: 'block', fontWeight: 700, fontSize: '0.84rem', marginBottom: '5px' }}>Giá nhập</label>
 									<input

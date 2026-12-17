@@ -193,7 +193,7 @@ export default function AdminCollaborators(): JSX.Element {
 	return (
 		<AdminLayout title="Quản lý Cộng tác viên / Đại lý">
 			<div className="page-card" style={{ borderTop: '4px solid var(--primary)' }}>
-				<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
+				<div className="admin-toolbar">
 					<div>
 						<div style={{ fontWeight: 700, color: 'var(--text)' }}>Danh sách Cộng tác viên & Mức chiết khấu</div>
 						<div style={{ fontSize: '0.84rem', color: 'var(--text-light)' }}>
@@ -232,93 +232,174 @@ export default function AdminCollaborators(): JSX.Element {
 				{loading ? (
 					<div style={{ padding: '32px', textAlign: 'center', color: 'var(--text-light)' }}>Đang tải...</div>
 				) : (
-					<div className="data-table-wrap">
-						<table className="data-table">
-							<thead>
-								<tr>
-									<th>ID</th>
-									<th>Cộng tác viên</th>
-									<th>Chương trình chiết khấu</th>
-									<th>Mức chiết khấu</th>
-									<th>Số dư ví</th>
-									<th>Trạng thái</th>
-									<th style={{ textAlign: 'right' }}>Thao tác</th>
-								</tr>
-							</thead>
-							<tbody>
-								{collaborators.length === 0 ? (
+					<>
+						<div className="admin-desktop-table data-table-wrap">
+							<table className="data-table">
+								<thead>
 									<tr>
-										<td colSpan={7} style={{ textAlign: 'center', padding: '24px', color: 'var(--text-light)' }}>
-											Chưa có cộng tác viên nào
-										</td>
+										<th>ID</th>
+										<th>Cộng tác viên</th>
+										<th>Chương trình chiết khấu</th>
+										<th>Mức chiết khấu</th>
+										<th>Số dư ví</th>
+										<th>Trạng thái</th>
+										<th style={{ textAlign: 'right' }}>Thao tác</th>
 									</tr>
-								) : (
-									collaborators.map((row) => {
-										const u = row.nguoi_dung ?? users.find((x) => x.id_nguoi_dung === row.id_nguoi_dung);
-										return (
-											<tr key={row.id_chiet_khau_nguoi_dung}>
-												<td><strong>#{row.id_chiet_khau_nguoi_dung}</strong></td>
-												<td>
-													<div style={{ fontWeight: 700 }}>{u?.ho_so?.ho_ten || u?.ten_dang_nhap || `#${row.id_nguoi_dung}`}</div>
-													<div style={{ fontSize: '0.78rem', color: 'var(--text-light)' }}>@{u?.ten_dang_nhap ?? '—'} • {u?.email ?? ''}</div>
-												</td>
-												<td>{row.ten_chiet_khau || 'Chiết khấu CTV'}</td>
-												<td style={{ fontWeight: 800, color: 'var(--primary-dark)' }}>
-													{row.loai_chiet_khau === 'phan_tram'
-														? `${Number(row.gia_tri)}%`
-														: formatCurrencyVND(Number(row.gia_tri))}
-												</td>
-												<td style={{ fontWeight: 700, color: 'var(--success)' }}>
-													{formatCurrencyVND(Number(u?.vi_tien?.so_du ?? 0))}
-												</td>
-												<td>
-													<button
-														type="button"
-														onClick={() => handleToggleStatus(row)}
-														style={{
-															padding: '6px 14px',
-															borderRadius: '999px',
-															border: row.trang_thai ? '1px solid #10b981' : '1px solid #d1d5db',
-															background: row.trang_thai ? '#d1fae5' : '#f3f4f6',
-															color: row.trang_thai ? '#065f46' : '#6b7280',
-															fontWeight: 700,
-															fontSize: '0.8rem',
-															cursor: 'pointer',
-														}}
-													>
-														{row.trang_thai ? 'Hoạt động' : 'Tạm tắt'}
-													</button>
-												</td>
-												<td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-													<button
-														type="button"
-														onClick={() => openEdit(row)}
-														style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--primary)', background: '#fff', color: 'var(--primary)', fontWeight: 600, fontSize: '0.82rem', cursor: 'pointer', marginRight: '6px' }}
-													>
-														Sửa
-													</button>
-													<button
-														type="button"
-														onClick={() => handleDelete(row)}
-														style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #fecaca', background: '#fef2f2', color: '#b91c1c', fontWeight: 600, fontSize: '0.82rem', cursor: 'pointer' }}
-													>
-														Xóa
-													</button>
-												</td>
-											</tr>
-										);
-									})
-								)}
-							</tbody>
-						</table>
-					</div>
+								</thead>
+								<tbody>
+									{collaborators.length === 0 ? (
+										<tr>
+											<td colSpan={7} style={{ textAlign: 'center', padding: '24px', color: 'var(--text-light)' }}>
+												Chưa có cộng tác viên nào
+											</td>
+										</tr>
+									) : (
+										collaborators.map((row) => {
+											const u = row.nguoi_dung ?? users.find((x) => x.id_nguoi_dung === row.id_nguoi_dung);
+											return (
+												<tr key={row.id_chiet_khau_nguoi_dung}>
+													<td><strong>#{row.id_chiet_khau_nguoi_dung}</strong></td>
+													<td>
+														<div style={{ fontWeight: 700 }}>{u?.ho_so?.ho_ten || u?.ten_dang_nhap || `#${row.id_nguoi_dung}`}</div>
+														<div style={{ fontSize: '0.78rem', color: 'var(--text-light)' }}>@{u?.ten_dang_nhap ?? '—'} • {u?.email ?? ''}</div>
+													</td>
+													<td>{row.ten_chiet_khau || 'Chiết khấu CTV'}</td>
+													<td style={{ fontWeight: 800, color: 'var(--primary-dark)' }}>
+														{row.loai_chiet_khau === 'phan_tram'
+															? `${Number(row.gia_tri)}%`
+															: formatCurrencyVND(Number(row.gia_tri))}
+													</td>
+													<td style={{ fontWeight: 700, color: 'var(--success)' }}>
+														{formatCurrencyVND(Number(u?.vi_tien?.so_du ?? 0))}
+													</td>
+													<td>
+														<button
+															type="button"
+															onClick={() => handleToggleStatus(row)}
+															style={{
+																padding: '6px 14px',
+																borderRadius: '999px',
+																border: row.trang_thai ? '1px solid #10b981' : '1px solid #d1d5db',
+																background: row.trang_thai ? '#d1fae5' : '#f3f4f6',
+																color: row.trang_thai ? '#065f46' : '#6b7280',
+																fontWeight: 700,
+																fontSize: '0.8rem',
+																cursor: 'pointer',
+															}}
+														>
+															{row.trang_thai ? 'Hoạt động' : 'Tạm tắt'}
+														</button>
+													</td>
+													<td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+														<button
+															type="button"
+															onClick={() => openEdit(row)}
+															style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--primary)', background: '#fff', color: 'var(--primary)', fontWeight: 600, fontSize: '0.82rem', cursor: 'pointer', marginRight: '6px' }}
+														>
+															Sửa
+														</button>
+														<button
+															type="button"
+															onClick={() => handleDelete(row)}
+															style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #fecaca', background: '#fef2f2', color: '#b91c1c', fontWeight: 600, fontSize: '0.82rem', cursor: 'pointer' }}
+														>
+															Xóa
+														</button>
+													</td>
+												</tr>
+											);
+										})
+									)}
+								</tbody>
+							</table>
+						</div>
+
+						<div className="admin-mobile-cards">
+							{collaborators.length === 0 ? (
+								<div style={{ textAlign: 'center', padding: '24px', color: 'var(--text-light)' }}>
+									Chưa có cộng tác viên nào
+								</div>
+							) : (
+								collaborators.map((row) => {
+									const u = row.nguoi_dung ?? users.find((x) => x.id_nguoi_dung === row.id_nguoi_dung);
+									return (
+										<div key={row.id_chiet_khau_nguoi_dung} className="admin-mobile-card">
+											<div className="admin-mobile-card-head">
+												<div style={{ minWidth: 0 }}>
+													<div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-light)' }}>
+														#{row.id_chiet_khau_nguoi_dung} • @{u?.ten_dang_nhap ?? '—'}
+													</div>
+													<div style={{ fontWeight: 700 }}>
+														{u?.ho_so?.ho_ten || u?.ten_dang_nhap || `#${row.id_nguoi_dung}`}
+													</div>
+												</div>
+												<button
+													type="button"
+													onClick={() => handleToggleStatus(row)}
+													style={{
+														padding: '4px 10px',
+														borderRadius: '999px',
+														border: row.trang_thai ? '1px solid #10b981' : '1px solid #d1d5db',
+														background: row.trang_thai ? '#d1fae5' : '#f3f4f6',
+														color: row.trang_thai ? '#065f46' : '#6b7280',
+														fontWeight: 700,
+														fontSize: '0.74rem',
+														cursor: 'pointer',
+														flexShrink: 0,
+													}}
+												>
+													{row.trang_thai ? 'Hoạt động' : 'Tạm tắt'}
+												</button>
+											</div>
+											<div className="admin-mobile-card-rows">
+												<div className="admin-mobile-card-row">
+													<span className="admin-mobile-card-label">Chương trình</span>
+													<span>{row.ten_chiet_khau || 'Chiết khấu CTV'}</span>
+												</div>
+												<div className="admin-mobile-card-row">
+													<span className="admin-mobile-card-label">Mức chiết khấu</span>
+													<strong style={{ color: 'var(--primary-dark)' }}>
+														{row.loai_chiet_khau === 'phan_tram'
+															? `${Number(row.gia_tri)}%`
+															: formatCurrencyVND(Number(row.gia_tri))}
+													</strong>
+												</div>
+												<div className="admin-mobile-card-row">
+													<span className="admin-mobile-card-label">Số dư ví</span>
+													<strong style={{ color: 'var(--success)' }}>
+														{formatCurrencyVND(Number(u?.vi_tien?.so_du ?? 0))}
+													</strong>
+												</div>
+											</div>
+											<div className="admin-mobile-card-actions">
+												<button
+													type="button"
+													onClick={() => openEdit(row)}
+													style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--primary)', background: '#fff', color: 'var(--primary)', fontWeight: 700, fontSize: '0.84rem', cursor: 'pointer' }}
+												>
+													Sửa
+												</button>
+												<button
+													type="button"
+													onClick={() => handleDelete(row)}
+													style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #fecaca', background: '#fef2f2', color: '#b91c1c', fontWeight: 700, fontSize: '0.84rem', cursor: 'pointer' }}
+												>
+													Xóa
+												</button>
+											</div>
+										</div>
+									);
+								})
+							)}
+						</div>
+					</>
 				)}
 			</div>
 
 			{/* Modal Thêm / Sửa CTV */}
 			{modalOpen && (
-				<div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: '20px' }}>
-					<div style={{ background: '#fff', borderRadius: '16px', width: '100%', maxWidth: '500px', padding: '24px' }}>
+				<div className="admin-modal-overlay">
+					<div className="admin-modal-card" style={{ maxWidth: '500px' }}>
 						<h2 style={{ fontSize: '1.15rem', fontWeight: 800, marginBottom: '16px' }}>
 							{editingRow ? 'Cập nhật Cộng tác viên' : 'Thêm Cộng tác viên mới'}
 						</h2>
@@ -347,7 +428,7 @@ export default function AdminCollaborators(): JSX.Element {
 									style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1.5px solid var(--border)', boxSizing: 'border-box' }}
 								/>
 							</div>
-							<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+							<div className="admin-grid-2">
 								<div>
 									<label style={{ display: 'block', fontWeight: 700, fontSize: '0.84rem', marginBottom: '5px' }}>Loại chiết khấu</label>
 									<select

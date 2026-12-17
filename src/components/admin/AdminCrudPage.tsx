@@ -185,28 +185,13 @@ export function AdminCrudPage({
 		<AdminLayout title={title}>
 			<div className="page-card" style={{ borderTop: '4px solid var(--primary)' }}>
 				{/* Toolbar */}
-				<div
-					style={{
-						display: 'flex',
-						justifyContent: 'space-between',
-						alignItems: 'center',
-						flexWrap: 'wrap',
-						gap: '12px',
-						marginBottom: '20px',
-					}}
-				>
+				<div className="admin-toolbar">
 					<input
 						type="text"
 						placeholder="Tìm kiếm nhanh..."
 						value={search}
 						onChange={(e) => setSearch(e.target.value)}
-						style={{
-							padding: '9px 14px',
-							borderRadius: '10px',
-							border: '1.5px solid var(--border)',
-							minWidth: '260px',
-							outline: 'none',
-						}}
+						className="admin-search-input"
 					/>
 
 					<button
@@ -250,73 +235,164 @@ export function AdminCrudPage({
 						Đang tải dữ liệu...
 					</div>
 				) : (
-					<div className="data-table-wrap">
-						<table className="data-table">
-							<thead>
-								<tr>
-									{columns.map((col) => (
-										<th key={col.key}>{col.label}</th>
-									))}
-									<th style={{ textAlign: 'right' }}>Thao tác</th>
-								</tr>
-							</thead>
-							<tbody>
-								{filteredRows.length === 0 ? (
+					<>
+						<div className="admin-desktop-table data-table-wrap">
+							<table className="data-table">
+								<thead>
 									<tr>
-										<td colSpan={columns.length + 1} style={{ textAlign: 'center', padding: '24px', color: 'var(--text-light)' }}>
-											Không có dữ liệu
-										</td>
+										{columns.map((col) => (
+											<th key={col.key}>{col.label}</th>
+										))}
+										<th style={{ textAlign: 'right' }}>Thao tác</th>
 									</tr>
-								) : (
-									filteredRows.map((row) => (
-										<tr key={String(row[primaryKey])}>
-											{columns.map((col) => {
-												if (statusToggle && col.key === statusToggle.key) {
-													const isActive = String(row[statusToggle.key] ?? '') === statusToggle.activeValue;
+								</thead>
+								<tbody>
+									{filteredRows.length === 0 ? (
+										<tr>
+											<td colSpan={columns.length + 1} style={{ textAlign: 'center', padding: '24px', color: 'var(--text-light)' }}>
+												Không có dữ liệu
+											</td>
+										</tr>
+									) : (
+										filteredRows.map((row) => (
+											<tr key={String(row[primaryKey])}>
+												{columns.map((col) => {
+													if (statusToggle && col.key === statusToggle.key) {
+														const isActive = String(row[statusToggle.key] ?? '') === statusToggle.activeValue;
+														return (
+															<td key={col.key}>
+																<button
+																	type="button"
+																	onClick={() => handleToggleStatus(row)}
+																	title="Bấm để chuyển đổi trạng thái"
+																	style={{
+																		padding: '6px 14px',
+																		borderRadius: '999px',
+																		border: isActive ? '1px solid #10b981' : '1px solid #d1d5db',
+																		background: isActive ? '#d1fae5' : '#f3f4f6',
+																		color: isActive ? '#065f46' : '#6b7280',
+																		fontWeight: 700,
+																		fontSize: '0.8rem',
+																		cursor: 'pointer',
+																	}}
+																>
+																	{isActive
+																		? (statusToggle.activeLabel ?? 'Hoạt động')
+																		: (statusToggle.inactiveLabel ?? 'Tạm tắt')}
+																</button>
+															</td>
+														);
+													}
 													return (
 														<td key={col.key}>
-															<button
-																type="button"
-																onClick={() => handleToggleStatus(row)}
-																title="Bấm để chuyển đổi trạng thái"
-																style={{
-																	padding: '6px 14px',
-																	borderRadius: '999px',
-																	border: isActive ? '1px solid #10b981' : '1px solid #d1d5db',
-																	background: isActive ? '#d1fae5' : '#f3f4f6',
-																	color: isActive ? '#065f46' : '#6b7280',
-																	fontWeight: 700,
-																	fontSize: '0.8rem',
-																	cursor: 'pointer',
-																}}
-															>
-																{isActive
-																	? (statusToggle.activeLabel ?? 'Hoạt động')
-																	: (statusToggle.inactiveLabel ?? 'Tạm tắt')}
-															</button>
+															{col.render ? col.render(row) : String(row[col.key] ?? '')}
 														</td>
 													);
-												}
-												return (
-													<td key={col.key}>
-														{col.render ? col.render(row) : String(row[col.key] ?? '')}
-													</td>
-												);
-											})}
-											<td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+												})}
+												<td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+													<button
+														type="button"
+														onClick={() => openEdit(row)}
+														style={{
+															padding: '6px 12px',
+															borderRadius: '8px',
+															border: '1px solid var(--primary)',
+															background: '#fff',
+															color: 'var(--primary)',
+															fontWeight: 600,
+															fontSize: '0.82rem',
+															cursor: 'pointer',
+															marginRight: '6px',
+														}}
+													>
+														Sửa
+													</button>
+													<button
+														type="button"
+														onClick={() => handleDelete(row)}
+														style={{
+															padding: '6px 12px',
+															borderRadius: '8px',
+															border: '1px solid #fecaca',
+															background: '#fef2f2',
+															color: '#b91c1c',
+															fontWeight: 600,
+															fontSize: '0.82rem',
+															cursor: 'pointer',
+														}}
+													>
+														Xóa
+													</button>
+												</td>
+											</tr>
+										))
+									)}
+								</tbody>
+							</table>
+						</div>
+
+						<div className="admin-mobile-cards">
+							{filteredRows.length === 0 ? (
+								<div style={{ textAlign: 'center', padding: '24px', color: 'var(--text-light)' }}>
+									Không có dữ liệu
+								</div>
+							) : (
+								filteredRows.map((row) => {
+									const isActive = statusToggle
+										? String(row[statusToggle.key] ?? '') === statusToggle.activeValue
+										: false;
+									return (
+										<div key={String(row[primaryKey])} className="admin-mobile-card">
+											<div className="admin-mobile-card-head">
+												<strong style={{ color: 'var(--primary-dark)' }}>
+													#{String(row[primaryKey])}
+												</strong>
+												{statusToggle && (
+													<button
+														type="button"
+														onClick={() => handleToggleStatus(row)}
+														style={{
+															padding: '4px 12px',
+															borderRadius: '999px',
+															border: isActive ? '1px solid #10b981' : '1px solid #d1d5db',
+															background: isActive ? '#d1fae5' : '#f3f4f6',
+															color: isActive ? '#065f46' : '#6b7280',
+															fontWeight: 700,
+															fontSize: '0.76rem',
+															cursor: 'pointer',
+														}}
+													>
+														{isActive
+															? (statusToggle.activeLabel ?? 'Hoạt động')
+															: (statusToggle.inactiveLabel ?? 'Tạm tắt')}
+													</button>
+												)}
+											</div>
+											<div className="admin-mobile-card-rows">
+												{columns
+													.filter((col) => col.key !== primaryKey && (!statusToggle || col.key !== statusToggle.key))
+													.map((col) => (
+														<div key={col.key} className="admin-mobile-card-row">
+															<span className="admin-mobile-card-label">{col.label}</span>
+															<span style={{ textAlign: 'right', wordBreak: 'break-word', fontWeight: 600 }}>
+																{col.render ? col.render(row) : String(row[col.key] ?? '—')}
+															</span>
+														</div>
+													))}
+											</div>
+											<div className="admin-mobile-card-actions">
 												<button
 													type="button"
 													onClick={() => openEdit(row)}
 													style={{
-														padding: '6px 12px',
+														padding: '8px 12px',
 														borderRadius: '8px',
 														border: '1px solid var(--primary)',
 														background: '#fff',
 														color: 'var(--primary)',
-														fontWeight: 600,
-														fontSize: '0.82rem',
+														fontWeight: 700,
+														fontSize: '0.84rem',
 														cursor: 'pointer',
-														marginRight: '6px',
 													}}
 												>
 													Sửa
@@ -325,54 +401,32 @@ export function AdminCrudPage({
 													type="button"
 													onClick={() => handleDelete(row)}
 													style={{
-														padding: '6px 12px',
+														padding: '8px 12px',
 														borderRadius: '8px',
 														border: '1px solid #fecaca',
 														background: '#fef2f2',
 														color: '#b91c1c',
-														fontWeight: 600,
-														fontSize: '0.82rem',
+														fontWeight: 700,
+														fontSize: '0.84rem',
 														cursor: 'pointer',
 													}}
 												>
 													Xóa
 												</button>
-											</td>
-										</tr>
-									))
-								)}
-							</tbody>
-						</table>
-					</div>
+											</div>
+										</div>
+									);
+								})
+							)}
+						</div>
+					</>
 				)}
 			</div>
 
 			{/* Modal Thêm / Sửa */}
 			{modalOpen && (
-				<div
-					style={{
-						position: 'fixed',
-						inset: 0,
-						background: 'rgba(0,0,0,0.45)',
-						display: 'flex',
-						alignItems: 'center',
-						justifyContent: 'center',
-						zIndex: 2000,
-						padding: '20px',
-					}}
-				>
-					<div
-						style={{
-							background: '#ffffff',
-							borderRadius: '16px',
-							width: '100%',
-							maxWidth: '520px',
-							maxHeight: '90vh',
-							overflowY: 'auto',
-							padding: '24px',
-							boxShadow: '0 20px 50px rgba(0,0,0,0.2)',
-						}}
-					>
+				<div className="admin-modal-overlay">
+					<div className="admin-modal-card" style={{ maxWidth: '520px' }}>
 						<h2 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text)', marginBottom: '18px' }}>
 							{editingRow ? `Cập nhật ${title}` : `Thêm mới ${title}`}
 						</h2>
