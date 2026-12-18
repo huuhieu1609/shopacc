@@ -2827,3 +2827,241 @@
 		grid-template-columns: 1fr 1fr;
 	}
 }
+
+/* =====================================================
+   SKIN MERGER STUDIO (GHEP ANH LIEN QUAN)
+   ===================================================== */
+.skin-studio-wrap {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+
+.skin-studio-topbar {
+	background: #ffffff;
+	border: 1.5px solid var(--border);
+	border-radius: 14px;
+	padding: 10px 14px;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+
+.skin-studio-top-left,
+.skin-studio-top-right,
+.skin-studio-mode-group {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.skin-studio-brand {
+	font-weight: 900;
+	font-size: 0.92rem;
+	color: var(--text);
+}
+
+.skin-studio-price-chip {
+	padding: 3px 10px;
+	border-radius: 999px;
+	background: #fff4e6;
+	border: 1px solid #ffd8b8;
+	color: var(--primary-dark);
+	font-size: 0.76rem;
+	font-weight: 800;
+}
+
+.skin-studio-mode-btn {
+	padding: 6px 12px;
+	border-radius: 8px;
+	border: 1px solid var(--border);
+	background: #fffaf5;
+	color: var(--text);
+	font-weight: 800;
+	font-size: 0.78rem;
+	cursor: pointer;
+}
+
+.skin-studio-mode-btn.active-log {
+	background: #2563eb;
+	border-color: #2563eb;
+	color: #ffffff;
+}
+
+.skin-studio-mode-btn.active-reg {
+	background: var(--gradient-primary);
+	border-color: transparent;
+	color: #ffffff;
+}
+
+.skin-studio-status-pill {
+	font-size: 0.76rem;
+	font-weight: 700;
+	color: #065f46;
+	background: #ecfdf5;
+	border: 1px solid #a7f3d0;
+	padding: 4px 10px;
+	border-radius: 999px;
+	max-width: 260px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.skin-studio-grid {
+	display: grid;
+	grid-template-columns: 330px minmax(0, 1fr);
+	gap: 14px;
+	align-items: start;
+}
+
+.skin-studio-controls {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.skin-studio-box {
+	background: #ffffff;
+	border: 1.5px solid var(--border);
+	border-radius: 12px;
+	padding: 12px;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.skin-studio-box-title {
+	font-size: 0.76rem;
+	font-weight: 900;
+	color: var(--primary-dark);
+	letter-spacing: 0.25px;
+}
+
+.skin-studio-input {
+	width: 100%;
+	padding: 7px 10px;
+	border-radius: 8px;
+	border: 1.5px solid var(--border);
+	font-size: 0.82rem;
+	background: #fffcf9;
+	color: var(--text);
+	box-sizing: border-box;
+	outline: none;
+}
+
+.skin-studio-input:focus {
+	border-color: var(--primary);
+}
+
+.skin-studio-btn {
+	width: 100%;
+	padding: 9px 12px;
+	border-radius: 9px;
+	border: none;
+	font-weight: 800;
+	font-size: 0.8rem;
+	cursor: pointer;
+	color: #ffffff;
+	transition: filter 0.15s;
+}
+
+.skin-studio-btn:hover {
+	filter: brightness(1.06);
+}
+
+.skin-studio-btn--green {
+	background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+}
+
+.skin-studio-btn--purple {
+	background: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%);
+}
+
+.skin-studio-btn--amber {
+	background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+}
+
+.skin-studio-btn--blue {
+	background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+}
+
+.skin-studio-btn--red {
+	background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+}
+
+.skin-studio-mini-btn {
+	padding: 4px 9px;
+	border-radius: 7px;
+	border: 1px solid var(--border);
+	background: #fffaf5;
+	color: var(--text);
+	font-size: 0.74rem;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.skin-studio-stage {
+	background: #ffffff;
+	border: 1.5px solid var(--border);
+	border-radius: 14px;
+	overflow: hidden;
+	min-width: 0;
+}
+
+.skin-studio-stage-head {
+	padding: 10px 14px;
+	border-bottom: 1px solid var(--border);
+	background: #fffaf5;
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.skin-studio-tab {
+	padding: 6px 12px;
+	border-radius: 8px;
+	border: 1px solid var(--border);
+	background: #ffffff;
+	color: var(--text);
+	font-weight: 700;
+	font-size: 0.78rem;
+	cursor: pointer;
+}
+
+.skin-studio-tab.active {
+	background: var(--gradient-primary);
+	border-color: transparent;
+	color: #ffffff;
+}
+
+.skin-studio-tip {
+	padding: 7px 14px;
+	background: #fff8f1;
+	border-bottom: 1px solid var(--border);
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px;
+	font-size: 0.75rem;
+	font-weight: 700;
+	color: var(--primary-dark);
+}
+
+.skin-studio-canvas-area {
+	padding: 14px;
+	min-height: 460px;
+	background: #fffcf9;
+}
+
+@media (max-width: 960px) {
+	.skin-studio-grid {
+		grid-template-columns: 1fr;
+	}
+}

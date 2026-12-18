@@ -7,6 +7,7 @@ import { formatCurrencyVND, useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { apiRequest } from '../services/api';
 import { CLIENT_FALLBACK_TOOLS, fetchToolsList, type ToolDefinition } from '../services/toolService';
+import { SkinMergerStudio } from '../components/shop/SkinMergerStudio';
 
 interface SkinRow {
 	skin_id: string;
@@ -478,7 +479,25 @@ export function ToolWorkspace({ initialToolKey }: { initialToolKey?: string }): 
 
 					{/* Khu vực chạy Tool & Kết quả */}
 					<div style={{ display: 'flex', flexDirection: 'column', gap: '18px', minWidth: 0 }}>
-						{selectedTool && (
+						{selectedTool?.tool_key === 'ghep-anh-lien-quan' ? (
+							<SkinMergerStudio
+								apiPrice={selectedTool.api_price}
+								onOrderCreated={(orderId, requestId) => {
+									setActiveOrderId(orderId);
+									setActiveRequestId(requestId);
+									setPolling(true);
+									saveRecentOrder({
+										order_id: orderId,
+										request_id: requestId,
+										tool_key: selectedTool.tool_key,
+										tool_name: selectedTool.shortName,
+										charged_amount: 0,
+										created_at: new Date().toLocaleString('vi-VN'),
+									});
+									void fetchOrderDetails(orderId);
+								}}
+							/>
+						) : selectedTool && (
 							<div className="page-card" style={{ borderTop: '4px solid var(--primary)' }}>
 								<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>
 									<div>
