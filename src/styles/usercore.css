@@ -39,7 +39,7 @@
 	position: sticky;
 	top: 0;
 	z-index: 1000;
-	box-shadow: 0 2px 12px rgba(255, 107, 53, 0.08);
+	box-shadow: 0 2px 12px rgba(37, 99, 235, 0.08);
 }
 
 .topcore-inner {
@@ -102,7 +102,7 @@
 
 .topcore-nav-link:hover {
 	color: var(--primary-dark);
-	background: #fff4e6;
+	background: #eff6ff;
 }
 
 .topcore-nav-link.active {
@@ -121,7 +121,7 @@
 .topcore-mobile-btn {
 	display: none;
 	border: 1.5px solid var(--border);
-	background: #fff8f1;
+	background: #f0f7ff;
 	color: var(--text);
 	width: 40px;
 	height: 40px;
@@ -182,11 +182,11 @@
 
 .realtime-marquee-wrap {
 	overflow: hidden;
-	background: #fff8f1;
+	background: #f0f7ff;
 	border: 1px solid var(--border);
 	border-radius: 16px;
 	padding: 12px 0;
-	box-shadow: 0 4px 16px rgba(255, 107, 53, 0.08);
+	box-shadow: 0 4px 16px rgba(37, 99, 235, 0.08);
 }
 
 .realtime-marquee-track {
@@ -268,7 +268,7 @@
 	max-width: 440px;
 	display: flex;
 	align-items: center;
-	background: #fff8f1;
+	background: #f0f7ff;
 	border: 1.5px solid var(--border);
 	border-radius: 999px;
 	padding: 4px 6px 4px 16px;
@@ -277,7 +277,7 @@
 
 .topcore-search:focus-within {
 	border-color: var(--primary);
-	box-shadow: 0 0 0 3px rgba(255, 107, 53, 0.12);
+	box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
 }
 
 .topcore-search input {
@@ -327,7 +327,7 @@
 }
 
 .btn-topcore-login:hover {
-	background: rgba(255, 107, 53, 0.08);
+	background: rgba(37, 99, 235, 0.08);
 }
 
 .btn-topcore-register {
@@ -352,7 +352,7 @@
 	padding: 8px 12px;
 	border-radius: 10px;
 	border: 1px dashed var(--primary-light);
-	background: #fff8f1;
+	background: #f0f7ff;
 	color: var(--primary-dark);
 	font-size: 0.8rem;
 	font-weight: 600;
@@ -361,7 +361,7 @@
 }
 
 .btn-topcore-demo:hover {
-	background: #ffe8d6;
+	background: #dbeafe;
 }
 
 /* User Profile Pill (Đã đăng nhập) */
@@ -375,7 +375,7 @@
 	gap: 10px;
 	padding: 5px 14px 5px 6px;
 	border-radius: 999px;
-	background: #fff8f1;
+	background: #f0f7ff;
 	border: 1.5px solid var(--border);
 	cursor: pointer;
 	transition: all 0.2s;
@@ -383,7 +383,7 @@
 
 .topcore-user-pill:hover {
 	border-color: var(--primary);
-	background: #fff2e4;
+	background: #e0e7ff;
 }
 
 .topcore-avatar {
@@ -446,7 +446,7 @@
 
 .topcore-dropdown-header {
 	padding: 14px 16px;
-	background: linear-gradient(135deg, #fff8f1 0%, #ffe8d6 100%);
+	background: linear-gradient(135deg, #f0f7ff 0%, #dbeafe 100%);
 	border-bottom: 1px solid var(--border);
 	display: flex;
 	align-items: center;
@@ -509,7 +509,7 @@
 }
 
 .topcore-dropdown-item:hover {
-	background: #fff4e6;
+	background: #eff6ff;
 	color: var(--primary-dark);
 }
 
@@ -532,7 +532,7 @@
 /* --- MENUCORE --- */
 .menucore {
 	background: var(--gradient-primary);
-	box-shadow: 0 4px 14px rgba(232, 93, 44, 0.18);
+	box-shadow: 0 4px 14px rgba(29, 78, 216, 0.18);
 	position: sticky;
 	top: 65px;
 	z-index: 950;
@@ -660,7 +660,7 @@
 }
 
 .botcore-badge {
-	background: rgba(255, 107, 53, 0.16);
+	background: rgba(37, 99, 235, 0.16);
 	border: 1px solid rgba(255, 140, 97, 0.35);
 	color: #ffb899;
 	padding: 5px 10px;
@@ -796,7 +796,7 @@
 	border: 1px solid var(--border);
 	border-radius: 20px;
 	padding: 18px;
-	box-shadow: 0 10px 30px rgba(255, 107, 53, 0.1);
+	box-shadow: 0 10px 30px rgba(37, 99, 235, 0.1);
 }
 
 .home-banner-grid {
@@ -831,7 +831,7 @@
 	border-left: 4px solid var(--primary);
 	border-radius: 14px;
 	padding: 18px 24px;
-	box-shadow: 0 6px 20px rgba(255, 107, 53, 0.08);
+	box-shadow: 0 6px 20px rgba(37, 99, 235, 0.08);
 }
 
 .home-notice-numbered {
@@ -890,7 +890,7 @@
 	padding: 12px 28px;
 	border-radius: 10px;
 	border: none;
-	background: linear-gradient(135deg, #18181b 0%, #27272a 55%, #ff6b35 160%);
+	background: linear-gradient(135deg, #18181b 0%, #27272a 55%, #2563eb 160%);
 	color: #ffffff;
 	font-weight: 800;
 	font-size: 0.98rem;
@@ -951,7 +951,7 @@
 }
 
 .mobile-data-card {
-	background: #fffcf9;
+	background: #f8faff;
 	border: 1px solid var(--border);
 	border-radius: 14px;
 	padding: 14px;
@@ -999,7 +999,7 @@
 }
 
 .data-table th {
-	background: #fff8f1;
+	background: #f0f7ff;
 	color: var(--text);
 	font-weight: 700;
 	text-align: left;
@@ -1082,7 +1082,7 @@
 
 .tinix-cat-card:hover {
 	transform: translateY(-3px);
-	box-shadow: 0 10px 24px rgba(255, 107, 53, 0.18);
+	box-shadow: 0 10px 24px rgba(37, 99, 235, 0.18);
 	border-color: var(--primary);
 }
 
@@ -1134,17 +1134,17 @@
 	min-width: 138px;
 	padding: 8px 22px;
 	border-radius: 999px;
-	background: linear-gradient(180deg, #ff9f1a 0%, #ff5722 52%, #e64a19 100%);
-	border: 2px solid #d84315;
+	background: linear-gradient(180deg, #38bdf8 0%, #2563eb 52%, #4f46e5 100%);
+	border: 2px solid #1d4ed8;
 	box-shadow:
 		inset 0 2px 3px rgba(255, 255, 255, 0.55),
-		0 3px 8px rgba(230, 74, 25, 0.35);
-	color: #fffde7;
+		0 3px 10px rgba(37, 99, 235, 0.35);
+	color: #f8fafc;
 	font-weight: 900;
 	font-size: 0.86rem;
 	letter-spacing: 0.4px;
 	text-transform: uppercase;
-	text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+	text-shadow: 0 1px 2px rgba(15, 23, 42, 0.55);
 	text-decoration: none;
 	transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.2s ease;
 }
@@ -1159,7 +1159,7 @@
 	background: linear-gradient(
 		90deg,
 		rgba(255, 255, 255, 0) 0%,
-		rgba(255, 248, 220, 0.55) 50%,
+		rgba(224, 242, 254, 0.6) 50%,
 		rgba(255, 255, 255, 0) 100%
 	);
 	transform: skewX(-24deg);
@@ -1169,11 +1169,11 @@
 
 .tinix-cat-card:hover .tinix-btn-view-all,
 .tinix-btn-view-all:hover {
-	filter: brightness(1.06);
+	filter: brightness(1.08);
 	transform: scale(1.03);
 	box-shadow:
 		inset 0 2px 4px rgba(255, 255, 255, 0.65),
-		0 6px 16px rgba(255, 107, 53, 0.45);
+		0 6px 18px rgba(37, 99, 235, 0.45);
 }
 
 /* --- ANIMATED GAMING EMBLEM BUTTON (XEM TẤT CẢ - WARM SHOP THEME) --- */
@@ -1200,11 +1200,11 @@
 	0%,
 	100% {
 		transform: translateY(-50%) scale(1);
-		filter: drop-shadow(0 0 4px rgba(255, 107, 53, 0.42));
+		filter: drop-shadow(0 0 5px rgba(56, 189, 248, 0.52));
 	}
 	50% {
-		transform: translateY(-50%) scale(1.07);
-		filter: drop-shadow(0 0 9px rgba(255, 193, 7, 0.72));
+		transform: translateY(-50%) scale(1.08);
+		filter: drop-shadow(0 0 11px rgba(34, 211, 238, 0.85));
 	}
 }
 
@@ -1212,11 +1212,11 @@
 	0%,
 	100% {
 		transform: translateY(-50%) scaleX(-1) scale(1);
-		filter: drop-shadow(0 0 4px rgba(255, 107, 53, 0.42));
+		filter: drop-shadow(0 0 5px rgba(56, 189, 248, 0.52));
 	}
 	50% {
-		transform: translateY(-50%) scaleX(-1) scale(1.07);
-		filter: drop-shadow(0 0 9px rgba(255, 193, 7, 0.72));
+		transform: translateY(-50%) scaleX(-1) scale(1.08);
+		filter: drop-shadow(0 0 11px rgba(34, 211, 238, 0.85));
 	}
 }
 
@@ -1235,10 +1235,10 @@
 @keyframes gamingAuraBreath {
 	0%,
 	100% {
-		filter: drop-shadow(0 3px 8px rgba(232, 93, 44, 0.28));
+		filter: drop-shadow(0 3px 10px rgba(37, 99, 235, 0.32));
 	}
 	50% {
-		filter: drop-shadow(0 4px 14px rgba(255, 140, 66, 0.55));
+		filter: drop-shadow(0 5px 16px rgba(56, 189, 248, 0.62));
 	}
 }
 
@@ -1276,9 +1276,9 @@
 	z-index: 2;
 	display: inline-flex;
 	padding: 2px;
-	background: linear-gradient(180deg, #ffe58f 0%, #ff8c42 48%, #c93b12 100%);
+	background: linear-gradient(180deg, #bae6fd 0%, #38bdf8 48%, #4f46e5 100%);
 	clip-path: polygon(11px 0%, calc(100% - 11px) 0%, 100% 50%, calc(100% - 11px) 100%, 11px 100%, 0% 50%);
-	box-shadow: 0 3px 10px rgba(216, 67, 21, 0.35);
+	box-shadow: 0 3px 12px rgba(37, 99, 235, 0.4);
 }
 
 .tinix-gaming-plaque {
@@ -1289,11 +1289,11 @@
 	justify-content: center;
 	min-width: 126px;
 	padding: 7px 22px;
-	background: linear-gradient(180deg, #ffb347 0%, #ff6b35 48%, #d84315 100%);
+	background: linear-gradient(180deg, #6366f1 0%, #2563eb 50%, #0284c7 100%);
 	clip-path: polygon(10px 0%, calc(100% - 10px) 0%, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0% 50%);
 	box-shadow:
-		inset 0 2px 4px rgba(255, 250, 220, 0.55),
-		inset 0 -3px 6px rgba(140, 32, 6, 0.38);
+		inset 0 2px 4px rgba(224, 242, 254, 0.55),
+		inset 0 -3px 6px rgba(30, 58, 138, 0.42);
 }
 
 .tinix-gaming-btn--lg .tinix-gaming-plaque {
@@ -1380,7 +1380,7 @@
 	transform: translateY(-50%);
 	height: 1.5px;
 	width: 22px;
-	background: linear-gradient(90deg, transparent, #ffc107, transparent);
+	background: linear-gradient(90deg, transparent, #38bdf8, transparent);
 	opacity: 0.9;
 }
 
@@ -1394,12 +1394,12 @@
 
 .tinix-gaming-crest--top {
 	top: 0;
-	background: radial-gradient(circle, #fff3b0 0%, #ffc107 45%, transparent 70%);
+	background: radial-gradient(circle, #e0f2fe 0%, #38bdf8 45%, transparent 70%);
 }
 
 .tinix-gaming-crest--bottom {
 	bottom: 0;
-	background: radial-gradient(circle, #fff3b0 0%, #ff8c42 45%, transparent 70%);
+	background: radial-gradient(circle, #e0f2fe 0%, #6366f1 45%, transparent 70%);
 }
 
 .tinix-gaming-sparkle {
@@ -1407,8 +1407,8 @@
 	z-index: 4;
 	font-size: 0.56rem;
 	line-height: 1;
-	color: #ffb703;
-	text-shadow: 0 0 6px rgba(255, 193, 7, 0.85);
+	color: #38bdf8;
+	text-shadow: 0 0 7px rgba(56, 189, 248, 0.9);
 	pointer-events: none;
 	animation: gamingSparkle 2s ease-in-out infinite;
 }
@@ -1423,7 +1423,7 @@
 	bottom: 1px;
 	left: 2px;
 	font-size: 0.48rem;
-	color: #ff6b35;
+	color: #818cf8;
 	animation-delay: 0.5s;
 }
 
@@ -1437,7 +1437,7 @@
 	bottom: 1px;
 	right: 2px;
 	font-size: 0.48rem;
-	color: #ff6b35;
+	color: #818cf8;
 	animation-delay: 1.4s;
 }
 
@@ -2220,7 +2220,7 @@
 .admin-sidebar-link.active {
 	color: #ffffff;
 	background: var(--gradient-primary);
-	box-shadow: 0 4px 12px rgba(255, 107, 53, 0.28);
+	box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
 }
 
 .admin-sidebar-footer {
@@ -2266,7 +2266,7 @@
 	padding: 0 11px;
 	border-radius: 10px;
 	border: 1.5px solid var(--border);
-	background: #fff8f1;
+	background: #f0f7ff;
 	color: var(--text);
 	font-size: 1rem;
 	font-weight: 800;
@@ -2438,7 +2438,7 @@
 }
 
 .admin-mobile-card {
-	background: #fffcf9;
+	background: #f8faff;
 	border: 1px solid var(--border);
 	border-radius: 14px;
 	padding: 14px;
@@ -2659,14 +2659,14 @@
 	gap: 10px;
 	text-decoration: none;
 	color: inherit;
-	box-shadow: 0 4px 14px rgba(255, 107, 53, 0.06);
+	box-shadow: 0 4px 14px rgba(37, 99, 235, 0.06);
 	transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .tool-home-card:hover {
 	transform: translateY(-3px);
 	border-color: var(--primary);
-	box-shadow: 0 10px 24px rgba(255, 107, 53, 0.16);
+	box-shadow: 0 10px 24px rgba(37, 99, 235, 0.16);
 }
 
 .tool-home-badge {
@@ -2689,8 +2689,8 @@
 	font-size: 0.72rem;
 	font-weight: 800;
 	color: var(--primary-dark);
-	background: #fff4e6;
-	border: 1px solid #ffd8b8;
+	background: #eff6ff;
+	border: 1px solid #bfdbfe;
 	padding: 2px 8px;
 	border-radius: 6px;
 	width: fit-content;
@@ -2773,8 +2773,8 @@
 
 .tool-select-btn.active {
 	border-color: var(--primary);
-	background: linear-gradient(135deg, #fff8f1 0%, #ffe8d6 100%);
-	box-shadow: 0 4px 12px rgba(255, 107, 53, 0.14);
+	background: linear-gradient(135deg, #f0f7ff 0%, #dbeafe 100%);
+	box-shadow: 0 4px 12px rgba(37, 99, 235, 0.14);
 }
 
 .tool-skin-row {
@@ -2829,7 +2829,7 @@
 }
 
 /* =====================================================
-   SKIN MERGER STUDIO (GHEP ANH LIEN QUAN)
+   SKIN MERGER STUDIO (GHEP ANH LIEN QUAN - DARK STUDIO)
    ===================================================== */
 .skin-studio-wrap {
 	display: flex;
@@ -2837,10 +2837,18 @@
 	gap: 14px;
 }
 
+.skin-studio-dark {
+	background: #0b0f19;
+	padding: 14px;
+	border-radius: 16px;
+	border: 1px solid #1e293b;
+	box-shadow: 0 14px 36px rgba(15, 23, 42, 0.28);
+}
+
 .skin-studio-topbar {
-	background: #ffffff;
-	border: 1.5px solid var(--border);
-	border-radius: 14px;
+	background: #111827;
+	border: 1px solid #1f2937;
+	border-radius: 12px;
 	padding: 10px 14px;
 	display: flex;
 	align-items: center;
@@ -2861,15 +2869,15 @@
 .skin-studio-brand {
 	font-weight: 900;
 	font-size: 0.92rem;
-	color: var(--text);
+	color: #f8fafc;
 }
 
 .skin-studio-price-chip {
 	padding: 3px 10px;
 	border-radius: 999px;
-	background: #fff4e6;
-	border: 1px solid #ffd8b8;
-	color: var(--primary-dark);
+	background: rgba(56, 189, 248, 0.14);
+	border: 1px solid rgba(56, 189, 248, 0.35);
+	color: #38bdf8;
 	font-size: 0.76rem;
 	font-weight: 800;
 }
@@ -2877,9 +2885,9 @@
 .skin-studio-mode-btn {
 	padding: 6px 12px;
 	border-radius: 8px;
-	border: 1px solid var(--border);
-	background: #fffaf5;
-	color: var(--text);
+	border: 1px solid #334155;
+	background: #1e293b;
+	color: #cbd5e1;
 	font-weight: 800;
 	font-size: 0.78rem;
 	cursor: pointer;
@@ -2887,22 +2895,22 @@
 
 .skin-studio-mode-btn.active-log {
 	background: #2563eb;
-	border-color: #2563eb;
+	border-color: #38bdf8;
 	color: #ffffff;
 }
 
 .skin-studio-mode-btn.active-reg {
-	background: var(--gradient-primary);
-	border-color: transparent;
-	color: #ffffff;
+	background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+	border-color: #fbbf24;
+	color: #111827;
 }
 
 .skin-studio-status-pill {
 	font-size: 0.76rem;
 	font-weight: 700;
-	color: #065f46;
-	background: #ecfdf5;
-	border: 1px solid #a7f3d0;
+	color: #34d399;
+	background: rgba(16, 185, 129, 0.12);
+	border: 1px solid rgba(16, 185, 129, 0.35);
 	padding: 4px 10px;
 	border-radius: 999px;
 	max-width: 260px;
@@ -2925,8 +2933,8 @@
 }
 
 .skin-studio-box {
-	background: #ffffff;
-	border: 1.5px solid var(--border);
+	background: #111827;
+	border: 1px solid #334155;
 	border-radius: 12px;
 	padding: 12px;
 	display: flex;
@@ -2937,7 +2945,7 @@
 .skin-studio-box-title {
 	font-size: 0.76rem;
 	font-weight: 900;
-	color: var(--primary-dark);
+	color: #fbbf24;
 	letter-spacing: 0.25px;
 }
 
@@ -2945,16 +2953,16 @@
 	width: 100%;
 	padding: 7px 10px;
 	border-radius: 8px;
-	border: 1.5px solid var(--border);
+	border: 1px solid #334155;
 	font-size: 0.82rem;
-	background: #fffcf9;
-	color: var(--text);
+	background: #0b0f19;
+	color: #f8fafc;
 	box-sizing: border-box;
 	outline: none;
 }
 
 .skin-studio-input:focus {
-	border-color: var(--primary);
+	border-color: #38bdf8;
 }
 
 .skin-studio-btn {
@@ -2970,7 +2978,7 @@
 }
 
 .skin-studio-btn:hover {
-	filter: brightness(1.06);
+	filter: brightness(1.08);
 }
 
 .skin-studio-btn--green {
@@ -2996,9 +3004,9 @@
 .skin-studio-mini-btn {
 	padding: 4px 9px;
 	border-radius: 7px;
-	border: 1px solid var(--border);
-	background: #fffaf5;
-	color: var(--text);
+	border: 1px solid #334155;
+	background: #1e293b;
+	color: #e2e8f0;
 	font-size: 0.74rem;
 	font-weight: 700;
 	cursor: pointer;
@@ -3042,7 +3050,7 @@
 
 .skin-studio-tip {
 	padding: 7px 14px;
-	background: #fff8f1;
+	background: #f0f7ff;
 	border-bottom: 1px solid var(--border);
 	display: flex;
 	justify-content: space-between;
@@ -3057,7 +3065,7 @@
 .skin-studio-canvas-area {
 	padding: 14px;
 	min-height: 460px;
-	background: #fffcf9;
+	background: #f8faff;
 }
 
 @media (max-width: 960px) {

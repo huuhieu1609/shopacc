@@ -83,7 +83,7 @@ export function TopCore(): JSX.Element {
 							href="/admin"
 							className="topcore-nav-link"
 							style={{
-								background: '#fff4e6',
+								background: '#eff6ff',
 								color: 'var(--primary-dark)',
 								border: '1px solid var(--primary)',
 								fontWeight: 800,
@@ -148,7 +148,7 @@ export function TopCore(): JSX.Element {
 														className="topcore-dropdown-item"
 														onClick={() => setDropdownOpen(false)}
 														style={{
-															background: '#fff4e6',
+															background: '#eff6ff',
 															color: 'var(--primary-dark)',
 															fontWeight: 800,
 														}}

@@ -39,6 +39,40 @@ function isTerminalStatus(statusRaw: string): boolean {
 	return ['completed', 'done', 'success', 'failed', 'error', 'cancelled', 'canceled', 'stopped', 'hoan_thanh', 'da_huy'].includes(s);
 }
 
+function collectResultImages(
+	statusData: Record<string, unknown> | null,
+	accountsData: Record<string, unknown>[],
+): string[] {
+	const urls = new Set<string>();
+	const scan = (val: unknown) => {
+		if (!val) return;
+		if (typeof val === 'string') {
+			if (/^https?:\/\/.+\.(png|jpe?g|webp|gif)/i.test(val) || /^https?:\/\/.*(image|banner|skin|avatar|upload)/i.test(val)) {
+				urls.add(val);
+			}
+			return;
+		}
+		if (Array.isArray(val)) {
+			val.forEach(scan);
+			return;
+		}
+		if (typeof val === 'object') {
+			const obj = val as Record<string, unknown>;
+			['image_url', 'image', 'banner_url', 'result_url', 'avatar_url', 'img', 'thumb', 'url'].forEach((k) => {
+				if (typeof obj[k] === 'string' && /^https?:\/\//i.test(String(obj[k]))) {
+					urls.add(String(obj[k]));
+				}
+			});
+			['images', 'photos', 'skins', 'results', 'data', 'result'].forEach((k) => {
+				if (obj[k]) scan(obj[k]);
+			});
+		}
+	};
+	scan(statusData);
+	scan(accountsData);
+	return Array.from(urls);
+}
+
 export function ToolWorkspace({ initialToolKey }: { initialToolKey?: string }): JSX.Element {
 	const { user, isAuthenticated, refreshUser } = useAuth();
 	const toast = useToast();
@@ -363,6 +397,10 @@ export function ToolWorkspace({ initialToolKey }: { initialToolKey?: string }): 
 			(Number(orderStatusData?.success ?? 0) + Number(orderStatusData?.failed ?? 0)),
 	);
 	const progressPct = totalItems > 0 ? Math.min(100, Math.round((doneItems / totalItems) * 100)) : 0;
+	const resultImages = useMemo(
+		() => collectResultImages(orderStatusData, orderAccountsData),
+		[orderStatusData, orderAccountsData],
+	);
 
 	return (
 		<UserLayout>
@@ -920,7 +958,7 @@ export function ToolWorkspace({ initialToolKey }: { initialToolKey?: string }): 
 											{doneItems} / {totalItems} ({progressPct}%)
 										</span>
 									</div>
-									<div style={{ width: '100%', height: '10px', borderRadius: '999px', background: '#f3ebe2', overflow: 'hidden' }}>
+									<div style={{ width: '100%', height: '10px', borderRadius: '999px', background: '#e2e8f0', overflow: 'hidden' }}>
 										<div
 											style={{
 												width: `${progressPct}%`,
@@ -931,6 +969,50 @@ export function ToolWorkspace({ initialToolKey }: { initialToolKey?: string }): 
 										/>
 									</div>
 								</div>
+
+								{/* Hiển thị ngay hình ảnh kết quả nếu API trả về */}
+								{resultImages.length > 0 && (
+									<div style={{ marginBottom: '16px' }}>
+										<div style={{ fontWeight: 800, fontSize: '0.88rem', color: 'var(--text)', marginBottom: '8px' }}>
+											Hình ảnh kết quả ({resultImages.length})
+										</div>
+										<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '12px' }}>
+											{resultImages.map((imgUrl, idx) => (
+												<div
+													key={idx}
+													style={{
+														borderRadius: '12px',
+														border: '1.5px solid var(--border)',
+														background: '#f8fafc',
+														overflow: 'hidden',
+													}}
+												>
+													<a href={imgUrl} target="_blank" rel="noreferrer">
+														<img
+															src={imgUrl}
+															alt={`Kết quả ${idx + 1}`}
+															style={{ width: '100%', maxHeight: '240px', objectFit: 'cover', display: 'block' }}
+														/>
+													</a>
+													<div style={{ padding: '8px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+														<span style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-light)' }}>
+															Ảnh #{idx + 1}
+														</span>
+														<a
+															href={imgUrl}
+															target="_blank"
+															rel="noreferrer"
+															download={`ket-qua-${idx + 1}.png`}
+															style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--primary-dark)', textDecoration: 'none' }}
+														>
+															Mở / Tải ảnh ↗
+														</a>
+													</div>
+												</div>
+											))}
+										</div>
+									</div>
+								)}
 
 								{orderAccountsData.length > 0 ? (
 									<div className="data-table-wrap" style={{ maxHeight: '360px', overflowY: 'auto' }}>

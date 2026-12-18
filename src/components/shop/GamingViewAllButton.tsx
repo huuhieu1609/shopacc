@@ -55,13 +55,13 @@ export function GamingViewAllButton({
 			>
 				<defs>
 					<linearGradient id={wingGradId} x1="0" y1="4" x2="36" y2="40" gradientUnits="userSpaceOnUse">
-						<stop offset="0%" stopColor="#ffe082" />
-						<stop offset="48%" stopColor="#ff8c42" />
-						<stop offset="100%" stopColor="#e85d2c" />
+						<stop offset="0%" stopColor="#a5f3fc" />
+						<stop offset="48%" stopColor="#38bdf8" />
+						<stop offset="100%" stopColor="#4f46e5" />
 					</linearGradient>
 					<linearGradient id={wingCoreId} x1="6" y1="10" x2="32" y2="34" gradientUnits="userSpaceOnUse">
-						<stop offset="0%" stopColor="#fff8dc" />
-						<stop offset="100%" stopColor="#ffc107" />
+						<stop offset="0%" stopColor="#f0f9ff" />
+						<stop offset="100%" stopColor="#38bdf8" />
 					</linearGradient>
 				</defs>
 				<path
@@ -97,13 +97,13 @@ export function GamingViewAllButton({
 			>
 				<defs>
 					<linearGradient id={`${wingGradId}_r`} x1="0" y1="4" x2="36" y2="40" gradientUnits="userSpaceOnUse">
-						<stop offset="0%" stopColor="#ffe082" />
-						<stop offset="48%" stopColor="#ff8c42" />
-						<stop offset="100%" stopColor="#e85d2c" />
+						<stop offset="0%" stopColor="#a5f3fc" />
+						<stop offset="48%" stopColor="#38bdf8" />
+						<stop offset="100%" stopColor="#4f46e5" />
 					</linearGradient>
 					<linearGradient id={`${wingCoreId}_r`} x1="6" y1="10" x2="32" y2="34" gradientUnits="userSpaceOnUse">
-						<stop offset="0%" stopColor="#fff8dc" />
-						<stop offset="100%" stopColor="#ffc107" />
+						<stop offset="0%" stopColor="#f0f9ff" />
+						<stop offset="100%" stopColor="#38bdf8" />
 					</linearGradient>
 				</defs>
 				<path
