@@ -13,6 +13,17 @@ import {
 } from '@/server/handlers/sepay';
 import { handleChiTietDonHangCuaToi, handleDonHangCuaToi, handleMuaNgay } from '@/server/handlers/donHang';
 import {
+  handleCancelToolOrder,
+  handleCreateToolOrder,
+  handleGetPartnerInfoAdmin,
+  handleGetToolConfigAdmin,
+  handleGetToolOrderAccounts,
+  handleGetToolOrderStatus,
+  handleGetToolsList,
+  handleUpdateToolConfigAdmin,
+  handleUploadAvatarAssets,
+} from '@/server/handlers/tools';
+import {
   handleNapTienCuaToi,
   handleNguoiDungGanVaiTro,
   handleTaiKhoanGameBulk,
@@ -71,6 +82,28 @@ async function routeApi(req: NextRequest, context: { params: Promise<{ slug: str
     if (path === 'sepay/cau-hinh' && method === 'POST') return await handleCapNhatSePayCauHinh(req);
     if (path === 'sepay/kiem-tra' && method === 'POST') return await handleSePayKiemTra(req);
     if (path === 'sepay/webhook' && method === 'POST') return await handleSePayWebhook(req);
+
+    // ShopMinhThien Tool API Proxy
+    if (path === 'tools/list' && method === 'GET') return await handleGetToolsList();
+    if (path === 'tools/cau-hinh' && method === 'GET') return await handleGetToolConfigAdmin(req);
+    if (path === 'tools/cau-hinh' && method === 'POST') return await handleUpdateToolConfigAdmin(req);
+    if (path === 'tools/partner-info' && method === 'GET') return await handleGetPartnerInfoAdmin(req);
+    if (path === 'tools/tool-avatar/assets' && method === 'POST') return await handleUploadAvatarAssets(req);
+    if (path === 'tools/order/create' && method === 'POST') return await handleCreateToolOrder(req);
+    if (slug?.[0] === 'tools' && slug?.[1] === 'order') {
+      if (slug[2] === 'account' && slug[3] && method === 'GET') {
+        return await handleGetToolOrderAccounts(req, slug[3]);
+      }
+      if (slug[2] === 'cancel' && slug[3] === 'fast' && slug[4] && method === 'GET') {
+        return await handleCancelToolOrder(req, slug[4], true);
+      }
+      if (slug[2] === 'cancel' && slug[3] && method === 'POST') {
+        return await handleCancelToolOrder(req, slug[3], false);
+      }
+      if (slug[2] && method === 'GET') {
+        return await handleGetToolOrderStatus(req, slug[2]);
+      }
+    }
 
     // Orders & Deposits & Accounts custom endpoints
     if (path === 'don-hang/mua-ngay' && method === 'POST') return await handleMuaNgay(req);

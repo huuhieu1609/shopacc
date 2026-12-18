@@ -11,6 +11,7 @@ import { useToast } from '../../context/ToastContext';
 const MENU_ITEMS = [
 	{ to: '/', label: 'Trang chủ', end: true },
 	{ to: '/mua-tai-khoan', label: 'Mua tài khoản' },
+	{ to: '/tool', label: 'Tool Liên Quân' },
 	{ to: '/lich-su-don-hang', label: 'Lịch sử mua hàng' },
 	{ to: '/nap-tien', label: 'Nạp tiền' },
 	{ to: '/lich-su-nap-tien', label: 'Lịch sử nạp tiền' },
