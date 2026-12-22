@@ -34,9 +34,19 @@ function parseLines(text: string): string[] {
 		.filter(Boolean);
 }
 
-function isTerminalStatus(statusRaw: string): boolean {
-	const s = statusRaw.toLowerCase();
-	return ['completed', 'done', 'success', 'failed', 'error', 'cancelled', 'canceled', 'stopped', 'hoan_thanh', 'da_huy'].includes(s);
+function isTerminalStatus(data: Record<string, unknown> | null): boolean {
+	if (!data) return false;
+	if (data.done === true || data.finished === true) return true;
+	const s = String(data.status ?? data.trang_thai ?? '').toLowerCase();
+	return ['completed', 'complete', 'done', 'success', 'failed', 'error', 'cancelled', 'canceled', 'stopped', 'hoan_thanh', 'da_huy'].includes(s);
+}
+
+function maskSensitiveAccount(raw: string): string {
+	const parts = raw.split('|');
+	if (parts.length <= 1) return raw;
+	const user = parts[0];
+	const maskedUser = user.length > 4 ? `${user.slice(0, 3)}***${user.slice(-2)}` : `${user.slice(0, 2)}***`;
+	return `${maskedUser}|***${parts.length >= 3 ? '|***' : ''}`;
 }
 
 function collectResultImages(
@@ -105,6 +115,8 @@ export function ToolWorkspace({ initialToolKey }: { initialToolKey?: string }): 
 	const [polling, setPolling] = useState(false);
 	const [cancelling, setCancelling] = useState(false);
 	const [recentOrders, setRecentOrders] = useState<RecentToolOrder[]>([]);
+	const [confirmedInput, setConfirmedInput] = useState(true);
+	const [resultFilter, setResultFilter] = useState('');
 	const [error, setError] = useState('');
 
 	const txtInputRef = useRef<HTMLInputElement>(null);
@@ -186,8 +198,7 @@ export function ToolWorkspace({ initialToolKey }: { initialToolKey?: string }): 
 				setOrderAccountsData(stData.accounts as Record<string, unknown>[]);
 			}
 
-			const statusStr = String(stData.status ?? stData.trang_thai ?? '');
-			if (statusStr && isTerminalStatus(statusStr)) {
+			if (isTerminalStatus(stData)) {
 				setPolling(false);
 			}
 		} catch (err) {
@@ -268,6 +279,10 @@ export function ToolWorkspace({ initialToolKey }: { initialToolKey?: string }): 
 
 		if (!isAuthenticated || !user) {
 			toast.error('Vui lòng đăng nhập để sử dụng Tool');
+			return;
+		}
+		if (!confirmedInput) {
+			toast.error('Vui lòng tích xác nhận đã kiểm tra dữ liệu trước khi gửi đơn');
 			return;
 		}
 		if (!selectedTool) return;
@@ -401,6 +416,11 @@ export function ToolWorkspace({ initialToolKey }: { initialToolKey?: string }): 
 		() => collectResultImages(orderStatusData, orderAccountsData),
 		[orderStatusData, orderAccountsData],
 	);
+	const filteredAccountResults = useMemo(() => {
+		const q = resultFilter.trim().toLowerCase();
+		if (!q) return orderAccountsData;
+		return orderAccountsData.filter((row) => JSON.stringify(row).toLowerCase().includes(q));
+	}, [orderAccountsData, resultFilter]);
 
 	return (
 		<UserLayout>
@@ -855,6 +875,15 @@ export function ToolWorkspace({ initialToolKey }: { initialToolKey?: string }): 
 										</>
 									)}
 
+									<label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text)', cursor: 'pointer' }}>
+										<input
+											type="checkbox"
+											checked={confirmedInput}
+											onChange={(e) => setConfirmedInput(e.target.checked)}
+										/>
+										<span>Tôi xác nhận đã kiểm tra kỹ danh sách tài khoản / dữ liệu đầu vào trước khi chạy Tool</span>
+									</label>
+
 									<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginTop: '4px' }}>
 										<div style={{ fontSize: '0.8rem', color: 'var(--text-light)' }}>
 											Hệ thống tự động cập nhật tiến độ mỗi 2–3 giây sau khi khởi tạo.
@@ -1015,46 +1044,70 @@ export function ToolWorkspace({ initialToolKey }: { initialToolKey?: string }): 
 								)}
 
 								{orderAccountsData.length > 0 ? (
-									<div className="data-table-wrap" style={{ maxHeight: '360px', overflowY: 'auto' }}>
-										<table className="data-table">
-											<thead>
-												<tr>
-													<th>#</th>
-													<th>Tài khoản</th>
-													<th>Trạng thái</th>
-													<th>Kết quả chi tiết</th>
-												</tr>
-											</thead>
-											<tbody>
-												{orderAccountsData.map((row, idx) => (
-													<tr key={idx}>
-														<td>{idx + 1}</td>
-														<td style={{ fontFamily: 'monospace', fontWeight: 700 }}>
-															{String(row.account ?? row.username ?? row.skin_name ?? `#${idx + 1}`)}
-														</td>
-														<td>
-															<span className={`status-pill ${String(row.status).toLowerCase().includes('fail') || String(row.status).toLowerCase().includes('err') ? 'danger' : 'success'}`}>
-																{String(row.status ?? 'ok')}
-															</span>
-														</td>
-														<td style={{ fontSize: '0.8rem', wordBreak: 'break-word' }}>
-															{row.image_url ? (
-																<a href={String(row.image_url)} target="_blank" rel="noreferrer" style={{ color: 'var(--primary)', fontWeight: 700 }}>
-																	Xem ảnh kết quả →
-																</a>
-															) : (
-																<pre style={{ margin: 0, whiteSpace: 'pre-wrap', fontFamily: 'inherit' }}>
-																	{typeof row.result === 'string'
-																		? row.result
-																		: JSON.stringify(row.result ?? row.message ?? row, null, 2)}
-																</pre>
-															)}
-														</td>
+									<>
+										<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
+											<span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-light)' }}>
+												Hiển thị {filteredAccountResults.length} / {orderAccountsData.length} kết quả
+											</span>
+											<input
+												type="text"
+												placeholder="Lọc nhanh tên skin, trạng thái..."
+												value={resultFilter}
+												onChange={(e) => setResultFilter(e.target.value)}
+												style={{
+													padding: '6px 10px',
+													borderRadius: '8px',
+													border: '1.5px solid var(--border)',
+													fontSize: '0.82rem',
+													minWidth: '220px',
+												}}
+											/>
+										</div>
+										<div className="data-table-wrap" style={{ maxHeight: '360px', overflowY: 'auto' }}>
+											<table className="data-table">
+												<thead>
+													<tr>
+														<th>#</th>
+														<th>Tài khoản</th>
+														<th>Trạng thái</th>
+														<th>Kết quả chi tiết</th>
 													</tr>
-												))}
-											</tbody>
-										</table>
-									</div>
+												</thead>
+												<tbody>
+													{filteredAccountResults.map((row, idx) => {
+														const rawAccount = String(row.account ?? row.username ?? row.skin_name ?? `#${idx + 1}`);
+														const displayAccount = rawAccount.includes('|') ? maskSensitiveAccount(rawAccount) : rawAccount;
+														return (
+															<tr key={idx}>
+																<td>{idx + 1}</td>
+																<td style={{ fontFamily: 'monospace', fontWeight: 700 }}>
+																	{displayAccount}
+																</td>
+																<td>
+																	<span className={`status-pill ${String(row.status).toLowerCase().includes('fail') || String(row.status).toLowerCase().includes('err') || String(row.status).toLowerCase().includes('ban') ? 'danger' : 'success'}`}>
+																		{String(row.status ?? 'ok')}
+																	</span>
+																</td>
+																<td style={{ fontSize: '0.8rem', wordBreak: 'break-word' }}>
+																	{row.image_url ? (
+																		<a href={String(row.image_url)} target="_blank" rel="noreferrer" style={{ color: 'var(--primary)', fontWeight: 700 }}>
+																			Xem ảnh kết quả →
+																		</a>
+																	) : (
+																		<pre style={{ margin: 0, whiteSpace: 'pre-wrap', fontFamily: 'inherit' }}>
+																			{typeof row.result === 'string'
+																				? row.result
+																				: JSON.stringify(row.result ?? row.message ?? row, null, 2)}
+																		</pre>
+																	)}
+																</td>
+															</tr>
+														);
+													})}
+												</tbody>
+											</table>
+										</div>
+									</>
 								) : (
 									<pre
 										style={{

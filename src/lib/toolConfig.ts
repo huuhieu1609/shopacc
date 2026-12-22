@@ -174,6 +174,7 @@ export interface ToolApiConfig {
   api_token: string;
   client_domain: string;
   markup_percent: number;
+  disabled_tools: string[];
 }
 
 const DEFAULT_TOOL_API_URL = 'https://shopminhthien.com/api/v1';
@@ -194,7 +195,7 @@ export async function getToolApiConfig(): Promise<ToolApiConfig> {
   const rows = await prisma.cauHinh.findMany({
     where: {
       khoa: {
-        in: ['tool_api_url', 'tool_api_token', 'tool_client_domain', 'tool_markup_percent'],
+        in: ['tool_api_url', 'tool_api_token', 'tool_client_domain', 'tool_markup_percent', 'tool_disabled_keys'],
       },
     },
   });
@@ -204,12 +205,25 @@ export async function getToolApiConfig(): Promise<ToolApiConfig> {
     if (r.gia_tri !== null) map[r.khoa] = r.gia_tri;
   }
 
+  let disabledTools: string[] = [];
+  if (map.tool_disabled_keys) {
+    try {
+      const parsed = JSON.parse(map.tool_disabled_keys);
+      if (Array.isArray(parsed)) {
+        disabledTools = parsed.map((k) => String(k).trim()).filter(Boolean);
+      }
+    } catch {
+      disabledTools = map.tool_disabled_keys.split(',').map((k) => k.trim()).filter(Boolean);
+    }
+  }
+
   const rawUrl = (map.tool_api_url || process.env.SHOPMINHTHIEN_API_URL || DEFAULT_TOOL_API_URL).trim();
   const cfg: ToolApiConfig = {
     api_url: rawUrl.replace(/\/+$/, ''),
     api_token: (map.tool_api_token || DEFAULT_TOOL_API_TOKEN).trim(),
     client_domain: (map.tool_client_domain || '').trim(),
     markup_percent: Math.max(0, Number(map.tool_markup_percent || 0) || 0),
+    disabled_tools: disabledTools,
   };
 
   setCache(TOOL_CONFIG_CACHE_KEY, cfg, 300);

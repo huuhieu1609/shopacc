@@ -348,7 +348,11 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 				}
 
 				const statusStr = String(st.status ?? '').toLowerCase();
-				if (['completed', 'done', 'success', 'failed', 'error', 'cancelled'].includes(statusStr)) {
+				if (
+					st.done === true ||
+					st.finished === true ||
+					['completed', 'complete', 'done', 'success', 'failed', 'error', 'cancelled', 'canceled'].includes(statusStr)
+				) {
 					break;
 				}
 			}
@@ -727,17 +731,7 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 									hero_name: s.hero_name,
 									grade: s.grade,
 								})),
-								options: {
-									mode: accMode,
-									columns,
-									rows,
-									hero_count: heroCount,
-									skin_count: skinCount,
-									brightness,
-									outer_border: { width: outerBorderWidth, color: outerBorderColor },
-									row_border: { width: rowBorderWidth, color: rowBorderColor },
-									bg_color: bgColor,
-								},
+								options: {},
 								request_id: reqId,
 							}),
 						},

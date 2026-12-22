@@ -20,6 +20,7 @@ import {
   handleGetToolOrderAccounts,
   handleGetToolOrderStatus,
   handleGetToolsList,
+  handleSyncToolsAdmin,
   handleUpdateToolConfigAdmin,
   handleUploadAvatarAssets,
 } from '@/server/handlers/tools';
@@ -85,6 +86,7 @@ async function routeApi(req: NextRequest, context: { params: Promise<{ slug: str
 
     // ShopMinhThien Tool API Proxy
     if (path === 'tools/list' && method === 'GET') return await handleGetToolsList();
+    if (path === 'tools/sync' && method === 'POST') return await handleSyncToolsAdmin(req);
     if (path === 'tools/cau-hinh' && method === 'GET') return await handleGetToolConfigAdmin(req);
     if (path === 'tools/cau-hinh' && method === 'POST') return await handleUpdateToolConfigAdmin(req);
     if (path === 'tools/partner-info' && method === 'GET') return await handleGetPartnerInfoAdmin(req);

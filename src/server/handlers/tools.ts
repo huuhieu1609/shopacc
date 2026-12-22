@@ -11,15 +11,21 @@ import {
   ToolDefinition,
 } from '@/lib/toolConfig';
 
-function buildUpstreamHeaders(cfg: { api_token: string; client_domain: string }, extra?: Record<string, string>) {
+function buildUpstreamHeaders(
+  cfg: { api_token: string; client_domain: string },
+  extra?: Record<string, string>,
+  req?: Request,
+) {
+  const hostDomain = req?.headers.get('host')?.split(':')[0]?.trim() || '';
+  const clientDomain = cfg.client_domain || hostDomain;
   const headers: Record<string, string> = {
     Accept: 'application/json',
     'x-api-token': cfg.api_token,
     Authorization: `Bearer ${cfg.api_token}`,
     ...extra,
   };
-  if (cfg.client_domain) {
-    headers['X-Client-Domain'] = cfg.client_domain;
+  if (clientDomain) {
+    headers['X-Client-Domain'] = clientDomain;
   }
   return headers;
 }
@@ -27,22 +33,39 @@ function buildUpstreamHeaders(cfg: { api_token: string; client_domain: string },
 async function fetchUpstreamJson(
   url: string,
   init: RequestInit,
+  maxAttempts = 1,
 ): Promise<{ ok: boolean; status: number; data: Record<string, unknown> }> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30000);
-  try {
-    const res = await fetch(url, { ...init, signal: controller.signal, cache: 'no-store' });
-    const text = await res.text();
-    let parsed: Record<string, unknown> = {};
+  let lastError: unknown = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30000);
     try {
-      parsed = text ? (JSON.parse(text) as Record<string, unknown>) : {};
-    } catch {
-      parsed = { message: text || `HTTP ${res.status}` };
+      const res = await fetch(url, { ...init, signal: controller.signal, cache: 'no-store' });
+      const text = await res.text();
+      let parsed: Record<string, unknown> = {};
+      try {
+        parsed = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+      } catch {
+        parsed = { message: text || `HTTP ${res.status}` };
+      }
+      const result = { ok: res.ok && parsed.status !== false, status: res.status, data: parsed };
+      if (res.status >= 500 && attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 800 * attempt));
+        continue;
+      }
+      return result;
+    } catch (err) {
+      lastError = err;
+      if (attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 800 * attempt));
+        continue;
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
     }
-    return { ok: res.ok && parsed.status !== false, status: res.status, data: parsed };
-  } finally {
-    clearTimeout(timer);
   }
+  throw lastError instanceof Error ? lastError : new Error('Lỗi kết nối API đối tác');
 }
 
 function applyMarkup(price: number, markupPercent: number): number {
@@ -50,14 +73,18 @@ function applyMarkup(price: number, markupPercent: number): number {
   return Math.ceil(price * (1 + markupPercent / 100));
 }
 
-async function resolveToolList(): Promise<ToolDefinition[]> {
-  const cached = getCache<ToolDefinition[]>(TOOL_LIST_CACHE_KEY);
+async function resolveToolList(includeDisabled = false): Promise<(ToolDefinition & { cost_price?: number; enabled?: boolean })[]> {
+  const cfg = await getToolApiConfig();
+  const disabledSet = new Set(cfg.disabled_tools);
+
+  const cached = !includeDisabled ? getCache<ToolDefinition[]>(TOOL_LIST_CACHE_KEY) : null;
   if (cached) return cached;
 
-  const cfg = await getToolApiConfig();
-  let merged = TOOL_CATALOG.map((t) => ({
+  let merged: (ToolDefinition & { cost_price?: number; enabled?: boolean })[] = TOOL_CATALOG.map((t) => ({
     ...t,
+    cost_price: t.api_price,
     api_price: applyMarkup(t.api_price, cfg.markup_percent),
+    enabled: !disabledSet.has(t.tool_key),
   }));
 
   try {
@@ -74,11 +101,11 @@ async function resolveToolList(): Promise<ToolDefinition[]> {
       const catalogByKey = new Map(TOOL_CATALOG.map((t) => [t.tool_key, t]));
       const catalogById = new Map(TOOL_CATALOG.map((t) => [String(t.tool_id), t]));
 
-      const fromRemote: ToolDefinition[] = remoteList.map((r) => {
+      merged = remoteList.map((r) => {
         const key = String(r.tool_key ?? '');
         const id = String(r.tool_id ?? '');
         const base = catalogByKey.get(key) ?? catalogById.get(id);
-        const basePrice = Number(r.api_price ?? base?.api_price ?? 0);
+        const basePrice = Math.round(Number(r.api_price ?? base?.api_price ?? 0));
         return {
           tool_id: id || base?.tool_id || key,
           tool_key: key || base?.tool_key || id,
@@ -86,30 +113,39 @@ async function resolveToolList(): Promise<ToolDefinition[]> {
           shortName: base?.shortName ?? String(r.name ?? key),
           description: base?.description ?? String(r.name ?? ''),
           server: String(r.server ?? base?.server ?? 'VN'),
+          cost_price: basePrice,
           api_price: applyMarkup(basePrice, cfg.markup_percent),
           original_price: base?.original_price ?? basePrice,
           unit_label: base?.unit_label ?? (key === 'ghep-anh-lien-quan' ? 'Skin' : 'Tài khoản'),
           status: String(r.status ?? base?.status ?? 'active'),
+          enabled: !disabledSet.has(key),
           category: base?.category ?? 'check',
           params: base?.params ?? ['accounts*', 'workers', 'request_id*'],
           badge: base?.badge,
         };
       });
-
-      // Keep any local catalog tools not returned if needed, or prefer remote list
-      merged = fromRemote;
     }
   } catch {
     // Fallback to static catalog seamlessly
   }
 
-  setCache(TOOL_LIST_CACHE_KEY, merged, 60);
-  return merged;
+  const activeOnly = merged.filter((t) => t.enabled !== false && t.status !== 'inactive');
+  setCache(TOOL_LIST_CACHE_KEY, activeOnly, 60);
+  return includeDisabled ? merged : activeOnly;
 }
 
 export async function handleGetToolsList() {
-  const tools = await resolveToolList();
+  const tools = await resolveToolList(false);
   return jsonOk(tools, 'Lấy danh sách công cụ thành công');
+}
+
+export async function handleSyncToolsAdmin(req: Request) {
+  const auth = await requireAdminAuth(req);
+  if (auth.error) return auth.error;
+
+  clearToolCaches();
+  const tools = await resolveToolList(true);
+  return jsonOk(tools, `Đã đồng bộ ${tools.length} công cụ từ ShopMinhThien`);
 }
 
 export async function handleGetToolConfigAdmin(req: Request) {
@@ -123,6 +159,7 @@ export async function handleGetToolConfigAdmin(req: Request) {
       masked_token: maskToolToken(cfg.api_token),
       client_domain: cfg.client_domain,
       markup_percent: cfg.markup_percent,
+      disabled_tools: cfg.disabled_tools,
     },
     'Lấy cấu hình API Tool thành công',
   );
@@ -147,6 +184,10 @@ export async function handleUpdateToolConfigAdmin(req: Request) {
   if (body.markup_percent !== undefined) {
     const num = Math.max(0, Number(body.markup_percent) || 0);
     updates.push({ khoa: 'tool_markup_percent', gia_tri: String(num) });
+  }
+  if (Array.isArray(body.disabled_tools)) {
+    const clean = body.disabled_tools.map((k) => String(k).trim()).filter(Boolean);
+    updates.push({ khoa: 'tool_disabled_keys', gia_tri: JSON.stringify(clean) });
   }
 
   for (const item of updates) {
@@ -250,8 +291,39 @@ export async function handleCreateToolOrder(req: Request) {
   }
 
   const requestId =
-    String(body.request_id || '').trim() ||
+    String(body.request_id || req.headers.get('Idempotency-Key') || '').trim() ||
     `shopacc-${auth.user.id_nguoi_dung}-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
+
+  // Idempotency guard: prevent double charging when retrying the exact same request_id
+  if (body.request_id || req.headers.get('Idempotency-Key')) {
+    const existingWallet = await prisma.viTien.findUnique({
+      where: { id_nguoi_dung: auth.user.id_nguoi_dung },
+    });
+    if (existingWallet) {
+      const existingCharge = await prisma.giaoDichVi.findFirst({
+        where: {
+          id_vi_tien: existingWallet.id_vi_tien,
+          loai_giao_dich: 'chay_tool',
+          ma_tham_chieu: requestId,
+        },
+      });
+      if (existingCharge) {
+        const existingRefund = await prisma.giaoDichVi.findFirst({
+          where: {
+            id_vi_tien: existingWallet.id_vi_tien,
+            loai_giao_dich: 'hoan_tien',
+            ma_tham_chieu: `RF-${requestId}`,
+          },
+        });
+        if (!existingRefund) {
+          return jsonError(
+            'Đơn với mã request_id này đã được xử lý trước đó. Vui lòng kiểm tra tiến độ đơn thay vì tạo lại.',
+            409,
+          );
+        }
+      }
+    }
+  }
 
   // Normalize accounts
   let accountsList: string[] = [];
@@ -381,34 +453,46 @@ export async function handleCreateToolOrder(req: Request) {
   }
 
   try {
-    const upstream = await fetchUpstreamJson(`${cfg.api_url}/order/create`, {
-      method: 'POST',
-      headers: buildUpstreamHeaders(cfg, {
-        'Content-Type': 'application/json',
-        'Idempotency-Key': requestId,
-      }),
-      body: JSON.stringify(upstreamPayload),
-    });
+    const upstream = await fetchUpstreamJson(
+      `${cfg.api_url}/order/create`,
+      {
+        method: 'POST',
+        headers: buildUpstreamHeaders(
+          cfg,
+          {
+            'Content-Type': 'application/json',
+            'Idempotency-Key': requestId,
+          },
+          req,
+        ),
+        body: JSON.stringify(upstreamPayload),
+      },
+      2,
+    );
 
     if (!upstream.ok) {
       // Refund user wallet if upstream rejected
       if (totalCost > 0 && walletId > 0) {
         newBalance = await refundWalletOnFailure(walletId, totalCost, requestId, tool.shortName);
       }
-      const upstreamMsg = String(upstream.data?.message || 'Hệ thống Tool đối tác từ chối đơn');
+      const upstreamMsg = String(upstream.data?.message || upstream.data?.error || 'Hệ thống Tool đối tác từ chối đơn');
       return jsonError(upstreamMsg, upstream.status >= 400 ? upstream.status : 422);
     }
 
-    const upstreamData = (upstream.data?.data ?? upstream.data) as Record<string, unknown>;
+    const innerData =
+      upstream.data?.data && typeof upstream.data.data === 'object' && !Array.isArray(upstream.data.data)
+        ? (upstream.data.data as Record<string, unknown>)
+        : {};
+    const orderId = innerData.order_id ?? upstream.data?.order_id ?? null;
     return jsonOk(
       {
-        order_id: upstreamData?.order_id ?? upstream.data?.order_id,
+        order_id: orderId,
         request_id: requestId,
         tool_key: tool.tool_key,
         tool_name: tool.name,
         charged_amount: totalCost,
         so_du_moi: newBalance,
-        upstream: upstreamData,
+        upstream: { ...upstream.data, ...innerData },
       },
       'Đã khởi tạo đơn chạy Tool thành công',
     );
@@ -463,12 +547,21 @@ export async function handleGetToolOrderStatus(req: Request, orderId: string) {
   try {
     const res = await fetchUpstreamJson(`${cfg.api_url}/order/${encodeURIComponent(orderId)}`, {
       method: 'GET',
-      headers: buildUpstreamHeaders(cfg),
+      headers: buildUpstreamHeaders(cfg, undefined, req),
     });
     if (!res.ok) {
-      return jsonError(String(res.data?.message || 'Không lấy được tiến độ đơn hàng'), res.status || 422);
+      return jsonError(String(res.data?.message || res.data?.error || 'Không lấy được tiến độ đơn hàng'), res.status || 422);
     }
-    return jsonOk(res.data?.data ?? res.data, 'Lấy tiến độ đơn thành công');
+    const inner =
+      res.data?.data && typeof res.data.data === 'object' && !Array.isArray(res.data.data)
+        ? (res.data.data as Record<string, unknown>)
+        : {};
+    const merged = {
+      ...res.data,
+      ...inner,
+      status: inner.status ?? (typeof res.data?.status === 'string' ? res.data.status : undefined),
+    };
+    return jsonOk(merged, 'Lấy tiến độ đơn thành công');
   } catch (err) {
     return jsonError(err instanceof Error ? err.message : 'Lỗi kiểm tra tiến độ đơn', 502);
   }
@@ -482,12 +575,12 @@ export async function handleGetToolOrderAccounts(req: Request, orderId: string) 
   try {
     const res = await fetchUpstreamJson(`${cfg.api_url}/order/account/${encodeURIComponent(orderId)}`, {
       method: 'GET',
-      headers: buildUpstreamHeaders(cfg),
+      headers: buildUpstreamHeaders(cfg, undefined, req),
     });
     if (!res.ok) {
-      return jsonError(String(res.data?.message || 'Không lấy được kết quả acc'), res.status || 422);
+      return jsonError(String(res.data?.message || res.data?.error || 'Không lấy được kết quả acc'), res.status || 422);
     }
-    return jsonOk(res.data?.data ?? res.data, 'Lấy danh sách acc kết quả thành công');
+    return jsonOk(res.data?.data ?? res.data?.accounts ?? res.data, 'Lấy danh sách acc kết quả thành công');
   } catch (err) {
     return jsonError(err instanceof Error ? err.message : 'Lỗi lấy danh sách kết quả', 502);
   }
@@ -504,10 +597,10 @@ export async function handleCancelToolOrder(req: Request, orderId: string, fast 
       : `${cfg.api_url}/order/cancel/${encodeURIComponent(orderId)}`;
     const res = await fetchUpstreamJson(endpoint, {
       method: fast ? 'GET' : 'POST',
-      headers: buildUpstreamHeaders(cfg),
+      headers: buildUpstreamHeaders(cfg, undefined, req),
     });
     if (!res.ok) {
-      return jsonError(String(res.data?.message || 'Không thể dừng đơn hàng'), res.status || 422);
+      return jsonError(String(res.data?.message || res.data?.error || 'Không thể dừng đơn hàng'), res.status || 422);
     }
     return jsonOk(res.data?.data ?? res.data, 'Đã gửi yêu cầu dừng đơn thành công');
   } catch (err) {
