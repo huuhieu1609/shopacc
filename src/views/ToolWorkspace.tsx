@@ -424,12 +424,13 @@ export function ToolWorkspace({ initialToolKey }: { initialToolKey?: string }): 
 
 	return (
 		<UserLayout>
-			<div className="page-container">
+			<div className="page-container page-container--wide">
 				<div
 					className="page-card"
 					style={{
 						borderTop: '4px solid var(--primary)',
-						marginBottom: '20px',
+						marginBottom: '16px',
+						padding: '18px 22px',
 						display: 'flex',
 						justifyContent: 'space-between',
 						alignItems: 'center',
@@ -495,12 +496,9 @@ export function ToolWorkspace({ initialToolKey }: { initialToolKey?: string }): 
 				</div>
 
 				<div className="tool-workspace-grid">
-					{/* Danh sách 10 Tool */}
-					<div className="page-card" style={{ padding: '16px' }}>
-						<div style={{ fontWeight: 800, fontSize: '0.96rem', color: 'var(--text)', marginBottom: '12px' }}>
-							Chọn công cụ ({tools.length})
-						</div>
-						<div className="tool-sidebar-list">
+					{/* Thanh chọn Tool nằm ngang để dành tối đa chiều rộng cho khung làm việc */}
+					<div className="page-card" style={{ padding: '12px 14px' }}>
+						<div className="tool-topbar-pills">
 							{tools.map((tool) => {
 								const active = tool.tool_key === selectedTool?.tool_key;
 								return (
@@ -514,20 +512,17 @@ export function ToolWorkspace({ initialToolKey }: { initialToolKey?: string }): 
 										className={`tool-select-btn ${active ? 'active' : ''}`}
 									>
 										<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-											<span style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--primary-dark)' }}>
-												#{tool.tool_id} • {tool.server}
+											<span style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--primary-dark)' }}>
+												#{tool.tool_id}
 											</span>
-											<span style={{ fontSize: '0.76rem', fontWeight: 900, color: '#e11d48' }}>
+											<span style={{ fontSize: '0.72rem', fontWeight: 900, color: '#e11d48' }}>
 												{tool.api_price > 0
-													? `${tool.api_price.toLocaleString('vi-VN')}đ/${tool.unit_label === 'Skin' ? 'skin' : 'acc'}`
+													? `${tool.api_price.toLocaleString('vi-VN')}đ`
 													: 'Miễn phí'}
 											</span>
 										</div>
-										<div style={{ fontWeight: 800, fontSize: '0.88rem', color: 'var(--text)' }}>
+										<div style={{ fontWeight: 800, fontSize: '0.84rem', color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
 											{tool.shortName}
-										</div>
-										<div style={{ fontSize: '0.75rem', color: 'var(--text-light)', lineHeight: 1.35 }}>
-											{tool.description}
 										</div>
 									</button>
 								);
@@ -538,23 +533,7 @@ export function ToolWorkspace({ initialToolKey }: { initialToolKey?: string }): 
 					{/* Khu vực chạy Tool & Kết quả */}
 					<div style={{ display: 'flex', flexDirection: 'column', gap: '18px', minWidth: 0 }}>
 						{selectedTool?.tool_key === 'ghep-anh-lien-quan' ? (
-							<SkinMergerStudio
-								apiPrice={selectedTool.api_price}
-								onOrderCreated={(orderId, requestId) => {
-									setActiveOrderId(orderId);
-									setActiveRequestId(requestId);
-									setPolling(true);
-									saveRecentOrder({
-										order_id: orderId,
-										request_id: requestId,
-										tool_key: selectedTool.tool_key,
-										tool_name: selectedTool.shortName,
-										charged_amount: 0,
-										created_at: new Date().toLocaleString('vi-VN'),
-									});
-									void fetchOrderDetails(orderId);
-								}}
-							/>
+							<SkinMergerStudio apiPrice={selectedTool.api_price} />
 						) : selectedTool && (
 							<div className="page-card" style={{ borderTop: '4px solid var(--primary)' }}>
 								<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>

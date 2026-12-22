@@ -450,9 +450,10 @@ export default function Home(): JSX.Element {
 				<div
 					className="page-card"
 					style={{
-						padding: '20px',
+						padding: '22px',
 						borderTop: '4px solid var(--primary)',
-						background: 'linear-gradient(180deg, #ffffff 0%, #f8faff 100%)',
+						background: 'linear-gradient(135deg, #ffffff 0%, #f0f6ff 55%, #ecfeff 100%)',
+						boxShadow: '0 10px 28px rgba(37, 99, 235, 0.08)',
 					}}
 				>
 					<div
@@ -461,38 +462,56 @@ export default function Home(): JSX.Element {
 							alignItems: 'center',
 							justifyContent: 'space-between',
 							flexWrap: 'wrap',
-							gap: '10px',
-							marginBottom: '16px',
+							gap: '12px',
+							marginBottom: '18px',
 						}}
 					>
 						<div>
+							<div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+								<span
+									style={{
+										padding: '3px 10px',
+										borderRadius: '999px',
+										background: 'var(--gradient-primary)',
+										color: '#ffffff',
+										fontSize: '0.72rem',
+										fontWeight: 800,
+										letterSpacing: '0.4px',
+									}}
+								>
+									TỰ ĐỘNG 24/7
+								</span>
+								<span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--primary-dark)' }}>
+									10 Công Cụ Liên Quân
+								</span>
+							</div>
 							<h2
 								style={{
 									margin: 0,
-									fontSize: '1.18rem',
+									fontSize: '1.22rem',
 									fontWeight: 900,
-									color: '#111827',
+									color: '#0f172a',
 									textTransform: 'uppercase',
 									letterSpacing: '0.3px',
 								}}
 							>
-								DANH MỤC TOOL LIÊN QUÂN TỰ ĐỘNG
+								DANH MỤC TOOL LIÊN QUÂN &amp; GHÉP ẢNH
 							</h2>
 							<div style={{ fontSize: '0.84rem', color: 'var(--text-light)', marginTop: '3px', fontWeight: 600 }}>
-								Check thông tin, check ảnh skin, vẽ bùa, đổi avatar, ghép ảnh &amp; nạp thẻ Garena siêu tốc
+								Ghép ảnh skin chuẩn Liên Quân, check thông tin, check ảnh skin, vẽ bùa, đổi avatar &amp; nạp thẻ siêu tốc
 							</div>
 						</div>
 						<Link
 							href="/tool"
 							style={{
-								padding: '8px 16px',
+								padding: '10px 18px',
 								borderRadius: '10px',
 								background: 'var(--gradient-primary)',
 								color: '#ffffff',
 								fontWeight: 800,
-								fontSize: '0.84rem',
+								fontSize: '0.86rem',
 								textDecoration: 'none',
-								boxShadow: '0 4px 12px var(--shadow-lg)',
+								boxShadow: '0 6px 16px var(--shadow-lg)',
 								whiteSpace: 'nowrap',
 							}}
 						>

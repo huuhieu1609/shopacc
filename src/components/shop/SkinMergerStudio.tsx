@@ -1,42 +1,40 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import { apiRequest } from '../../services/api';
 
 export interface StudioSkinItem {
 	id: string;
-	skin_id: string;
 	skin_name: string;
 	hero_name: string;
 	grade: string;
 	image_url?: string;
-	crop_x?: number; // 0-100 (%)
-	crop_y?: number; // 0-100 (%)
-}
-
-interface ProfileStats {
-	rank?: string;
-	matches?: string;
-	winrate?: string;
-	reputation?: string;
+	crop_x: number; // 0-100 (%)
+	crop_y: number; // 0-100 (%)
+	zoom: number; // 100-220 (%)
 }
 
 interface SkinMergerStudioProps {
-	apiPrice: number;
-	onOrderCreated?: (orderId: string, requestId: string) => void;
+	apiPrice?: number;
 }
 
-const GRADE_COLORS: Record<string, { bg: string; text: string }> = {
-	SSS: { bg: '#ef4444', text: '#ffffff' },
-	SS: { bg: '#f59e0b', text: '#111827' },
-	'S+': { bg: '#8b5cf6', text: '#ffffff' },
-	S: { bg: '#3b82f6', text: '#ffffff' },
-	EVO: { bg: '#06b6d4', text: '#ffffff' },
-	HH: { bg: '#ec4899', text: '#ffffff' },
-	A: { bg: '#10b981', text: '#ffffff' },
+const TIER_STYLES: Record<string, { bg: string; text: string; border: string }> = {
+	'BẬC S+': { bg: '#dc2626', text: '#ffffff', border: '#fca5a5' },
+	'BẬC S': { bg: '#2563eb', text: '#ffffff', border: '#93c5fd' },
+	'BẬC A': { bg: '#475569', text: '#ffffff', border: '#cbd5e1' },
+	'EVO III': { bg: '#0284c7', text: '#ffffff', border: '#7dd3fc' },
+	'EVO I': { bg: '#0ea5e9', text: '#ffffff', border: '#bae6fd' },
+	'HỮU HẠN': { bg: '#7c3aed', text: '#ffffff', border: '#ddd6fe' },
+	'TUYỆT SẮC': { bg: '#db2777', text: '#ffffff', border: '#fbcfe8' },
+	'THẦN THOẠI': { bg: '#b45309', text: '#fef08a', border: '#fcd34d' },
+	'AIC': { bg: '#0f766e', text: '#ffffff', border: '#5eead4' },
+	'FMVP': { bg: '#ca8a04', text: '#111827', border: '#fde047' },
+	'MIỄN PHÍ': { bg: '#059669', text: '#ffffff', border: '#6ee7b7' },
+	SSS: { bg: '#ef4444', text: '#ffffff', border: '#fca5a5' },
+	SS: { bg: '#f59e0b', text: '#111827', border: '#fde68a' },
 };
+
+const TIER_OPTIONS = Object.keys(TIER_STYLES);
 
 function readFileAsDataUrl(file: File): Promise<string> {
 	return new Promise((resolve, reject) => {
@@ -57,97 +55,48 @@ function loadImageElement(src: string): Promise<HTMLImageElement> {
 	});
 }
 
-function extractSkinsFromPayload(raw: unknown): {
-	skins: StudioSkinItem[];
-	heroCount?: number;
-	skinCount?: number;
-	bannerUrl?: string;
-	stats?: ProfileStats;
-} {
-	const result: StudioSkinItem[] = [];
-	let heroCount: number | undefined;
-	let skinCount: number | undefined;
-	let bannerUrl: string | undefined;
-	const stats: ProfileStats = {};
+/**
+ * Draw image inside target box (dx, dy, dw, dh) with object-fit: cover,
+ * focal point (cropX%, cropY%), and zoom (100-220%).
+ */
+function drawCoveredImage(
+	ctx: CanvasRenderingContext2D,
+	img: HTMLImageElement,
+	dx: number,
+	dy: number,
+	dw: number,
+	dh: number,
+	cropX = 50,
+	cropY = 25,
+	zoom = 100,
+) {
+	ctx.save();
+	ctx.beginPath();
+	ctx.rect(dx, dy, dw, dh);
+	ctx.clip();
 
-	const pushSkin = (obj: Record<string, unknown>, idx: number) => {
-		const name = String(obj.skin_name ?? obj.name ?? obj.ten_skin ?? '').trim();
-		const hero = String(obj.hero_name ?? obj.hero ?? obj.ten_tuong ?? 'Liên Quân').trim();
-		const img = String(obj.image_url ?? obj.image ?? obj.img ?? obj.thumb ?? obj.icon ?? '').trim();
-		const grade = String(obj.grade ?? obj.bac ?? obj.tier ?? 'SS').trim().toUpperCase();
-		if (!name && !img) return;
-		result.push({
-			id: `api-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
-			skin_id: String(obj.skin_id ?? obj.id ?? 15000 + idx),
-			skin_name: name || `Skin #${idx + 1}`,
-			hero_name: hero,
-			grade: grade || 'SS',
-			image_url: img || undefined,
-			crop_x: 50,
-			crop_y: 25,
-		});
-	};
+	const imgRatio = img.width / Math.max(1, img.height);
+	const boxRatio = dw / Math.max(1, dh);
+	const scaleFactor = Math.max(1, zoom / 100);
 
-	const inspectObj = (obj: Record<string, unknown>) => {
-		if (!bannerUrl) {
-			const b = obj.banner_url ?? obj.result_url ?? obj.merged_image ?? obj.image_url ?? obj.image;
-			if (typeof b === 'string' && /^https?:\/\//i.test(b)) {
-				bannerUrl = b;
-			}
-		}
-		if (heroCount === undefined && (obj.hero_count !== undefined || obj.so_tuong !== undefined || obj.tuong !== undefined)) {
-			heroCount = Number(obj.hero_count ?? obj.so_tuong ?? obj.tuong) || undefined;
-		}
-		if (skinCount === undefined && (obj.skin_count !== undefined || obj.so_skin !== undefined || obj.skin !== undefined)) {
-			skinCount = Number(obj.skin_count ?? obj.so_skin ?? obj.skin) || undefined;
-		}
-		if (!stats.rank && obj.rank) stats.rank = String(obj.rank);
-		if (!stats.matches && (obj.matches || obj.so_tran)) stats.matches = String(obj.matches ?? obj.so_tran);
-		if (!stats.winrate && (obj.winrate || obj.ty_le_thang)) stats.winrate = String(obj.winrate ?? obj.ty_le_thang);
-		if (!stats.reputation && (obj.reputation || obj.uy_tin)) stats.reputation = String(obj.reputation ?? obj.uy_tin);
-
-		if (Array.isArray(obj.skins)) {
-			obj.skins.forEach((s, i) => {
-				if (s && typeof s === 'object') pushSkin(s as Record<string, unknown>, i);
-			});
-		}
-		if (Array.isArray(obj.images)) {
-			obj.images.forEach((u, i) => {
-				if (typeof u === 'string' && /^https?:\/\//i.test(u)) {
-					result.push({
-						id: `img-${Date.now()}-${i}`,
-						skin_id: String(18000 + i),
-						skin_name: `Skin #${i + 1}`,
-						hero_name: 'Liên Quân',
-						grade: 'SS',
-						image_url: u,
-						crop_x: 50,
-						crop_y: 25,
-					});
-				}
-			});
-		}
-	};
-
-	if (Array.isArray(raw)) {
-		raw.forEach((item) => {
-			if (item && typeof item === 'object') {
-				inspectObj(item as Record<string, unknown>);
-				const nested = (item as Record<string, unknown>).result ?? (item as Record<string, unknown>).data;
-				if (nested && typeof nested === 'object') {
-					inspectObj(nested as Record<string, unknown>);
-				}
-			}
-		});
-	} else if (raw && typeof raw === 'object') {
-		inspectObj(raw as Record<string, unknown>);
+	let drawW = dw;
+	let drawH = dh;
+	if (imgRatio > boxRatio) {
+		drawH = dh * scaleFactor;
+		drawW = drawH * imgRatio;
+	} else {
+		drawW = dw * scaleFactor;
+		drawH = drawW / imgRatio;
 	}
 
-	return { skins: result, heroCount, skinCount, bannerUrl, stats };
+	const offsetX = dx - (drawW - dw) * (cropX / 100);
+	const offsetY = dy - (drawH - dh) * (cropY / 100);
+
+	ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+	ctx.restore();
 }
 
-export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioProps): JSX.Element {
-	const { user, isAuthenticated, refreshUser } = useAuth();
+export function SkinMergerStudio({ apiPrice = 0 }: SkinMergerStudioProps): JSX.Element {
 	const toast = useToast();
 
 	// Top bar controls
@@ -155,65 +104,54 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 	const [brightness, setBrightness] = useState<number>(100);
 	const [activeTab, setActiveTab] = useState<'preview' | 'list'>('preview');
 	const [zoomMode, setZoomMode] = useState<'fit' | 'scroll'>('fit');
-	const [statusText, setStatusText] = useState('Sẵn sàng - Nhập tài khoản để bắt đầu');
+	const [statusText, setStatusText] = useState('Sẵn sàng - Tải ảnh Skin hoặc dán danh sách để ghép ngay');
 
-	// Step 1: Account / Text Check
-	const [checkInput, setCheckInput] = useState('');
-	const [checking, setChecking] = useState(false);
+	// Step 1: Skins text / batch image upload
+	const [textInput, setTextInput] = useState('');
+	const [manualSkinName, setManualSkinName] = useState('');
+	const [manualHeroName, setManualHeroName] = useState('');
+	const [manualGrade, setManualGrade] = useState('BẬC S+');
+	const [manualImgUrl, setManualImgUrl] = useState('');
 
-	// Step 2: Profile image
-	const [profileImgUrl, setProfileImgUrl] = useState('');
-	const [avatarCaption, setAvatarCaption] = useState('');
-	const [showLargeProfile, setShowLargeProfile] = useState(true);
+	// Step 2: Avatar & Profile Stats (Row 1 Col 1 + Row 2 Cols 1-4)
+	const [avatarUrl, setAvatarUrl] = useState('');
+	const [levelText, setLevelText] = useState('Lv.30');
+	const [heroCount, setHeroCount] = useState<number>(119);
+	const [skinCount, setSkinCount] = useState<number>(223);
+	const [currentRank, setCurrentRank] = useState('Cao Thủ');
+	const [peakRank, setPeakRank] = useState('Chiến Tướng');
+	const [matchesCount, setMatchesCount] = useState('2818');
+	const [winrateText, setWinrateText] = useState('61.6%');
+	const [reputationText, setReputationText] = useState('98');
+	const [showProfileCard, setShowProfileCard] = useState(true);
+	const [customStatsBgUrl, setCustomStatsBgUrl] = useState('');
+
+	// Step 3: ACC REG options
 	const [showRegStatBoxes, setShowRegStatBoxes] = useState(true);
 	const [showRegSubStrip, setShowRegSubStrip] = useState(true);
 
-	// Step 3: VIP & Items
-	const [enableVip, setEnableVip] = useState(false);
-	const [vipLevel, setVipLevel] = useState('VIP 1');
-	const [enableRename, setEnableRename] = useState(false);
-	const [renameCount, setRenameCount] = useState(0);
-	const [enableGiayS, setEnableGiayS] = useState(false);
-	const [giaySCount, setGiaySCount] = useState(0);
-	const [enableTuyetSac, setEnableTuyetSac] = useState(false);
-	const [tuyetSacCount, setTuyetSacCount] = useState(0);
-	const [enableQuanHuy, setEnableQuanHuy] = useState(false);
-	const [quanHuyCount, setQuanHuyCount] = useState(0);
-
-	// Step 3B: Winrate vertical image
-	const [winrateImgUrl, setWinrateImgUrl] = useState('');
-
-	// Step 4: Layout counts
-	const [heroCount, setHeroCount] = useState<number>(0);
-	const [skinCount, setSkinCount] = useState<number>(0);
+	// Step 4: Grid layout
 	const [columns, setColumns] = useState<number>(18);
-	const [rows, setRows] = useState<number>(4);
-	const [profileStats, setProfileStats] = useState<ProfileStats>({});
+	const [rows, setRows] = useState<number>(6);
 
-	// Step 5: Borders & background
-	const [outerBorderWidth, setOuterBorderWidth] = useState<number>(4);
+	// Step 5: Borders & background & watermark
+	const [outerBorderWidth, setOuterBorderWidth] = useState<number>(3);
 	const [outerBorderColor, setOuterBorderColor] = useState<string>('#38bdf8');
 	const [rowBorderWidth, setRowBorderWidth] = useState<number>(2);
 	const [rowBorderColor, setRowBorderColor] = useState<string>('#38bdf8');
-	const [bgColor, setBgColor] = useState<string>('#0f172a');
+	const [bgColor, setBgColor] = useState<string>('#0a1529');
+	const [watermarkText, setWatermarkText] = useState<string>('');
 
-	// Skins list & API banner result
+	// Skins list & interactive editing
 	const [skins, setSkins] = useState<StudioSkinItem[]>([]);
-	const [apiBannerUrl, setApiBannerUrl] = useState<string>('');
 	const [dragIdx, setDragIdx] = useState<number | null>(null);
 	const [editingSkin, setEditingSkin] = useState<StudioSkinItem | null>(null);
-	const [manualSkinName, setManualSkinName] = useState('');
-	const [manualHeroName, setManualHeroName] = useState('');
-	const [manualGrade, setManualGrade] = useState('SS');
-	const [manualImgUrl, setManualImgUrl] = useState('');
-
-	// Export / Save
 	const [exporting, setExporting] = useState(false);
-	const [renderTick, setRenderTick] = useState(0);
 
-	const profileInputRef = useRef<HTMLInputElement>(null);
-	const winrateInputRef = useRef<HTMLInputElement>(null);
+	const avatarInputRef = useRef<HTMLInputElement>(null);
+	const statsBgInputRef = useRef<HTMLInputElement>(null);
 	const skinFilesInputRef = useRef<HTMLInputElement>(null);
+	const replaceSkinImgRef = useRef<HTMLInputElement>(null);
 
 	useEffect(() => {
 		if (skins.length > 0) setSkinCount(skins.length);
@@ -221,212 +159,88 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 
 	const handleSwitchMode = (mode: 'ACC LOG' | 'ACC REG') => {
 		setAccMode(mode);
-		if (mode === 'ACC REG') {
-			setOuterBorderColor('#f59e0b');
-		} else {
-			setOuterBorderColor('#38bdf8');
-		}
+		setOuterBorderColor(mode === 'ACC REG' ? '#f59e0b' : '#38bdf8');
 	};
 
 	const handleResetAll = () => {
-		setCheckInput('');
-		setProfileImgUrl('');
-		setAvatarCaption('');
-		setWinrateImgUrl('');
+		setTextInput('');
+		setAvatarUrl('');
+		setCustomStatsBgUrl('');
 		setSkins([]);
-		setApiBannerUrl('');
-		setHeroCount(0);
-		setSkinCount(0);
-		setProfileStats({});
-		setEnableVip(false);
-		setEnableRename(false);
-		setEnableGiayS(false);
-		setEnableTuyetSac(false);
-		setEnableQuanHuy(false);
-		setStatusText('Đã làm mới toàn bộ studio');
+		setStatusText('Đã làm mới toàn bộ Studio');
 	};
 
-	const parseSkinsFromText = (rawText: string): StudioSkinItem[] => {
-		const lines = rawText
+	const handleAddFromText = () => {
+		const lines = textInput
 			.split(/\r?\n|[,;]+/)
 			.map((l) => l.trim())
 			.filter(Boolean);
-		return lines.map((line, i) => {
-			const gradeMatch = line.match(/\b(SSS|SS|S\+|S|EVO|HH|A)\b/i);
-			const grade = gradeMatch ? gradeMatch[1].toUpperCase() : 'SS';
-			const cleaned = line.replace(/\[(SSS|SS|S\+|S|EVO|HH|A)\]/gi, '').trim();
+		if (lines.length === 0) {
+			toast.error('Vui lòng nhập hoặc dán danh sách tên Skin');
+			return;
+		}
+		const added: StudioSkinItem[] = lines.map((line, i) => {
+			const tierMatch = line.match(/\[(BẬC S\+|BẬC S|BẬC A|EVO III|EVO I|HỮU HẠN|TUYỆT SẮC|THẦN THOẠI|AIC|FMVP|MIỄN PHÍ|SSS|SS)\]/i);
+			const grade = tierMatch ? tierMatch[1].toUpperCase() : manualGrade;
+			const cleaned = line.replace(/\[[^\]]+\]/g, '').trim();
 			const parts = cleaned.split(/\s*[-–|]\s*/);
-			const hero_name = parts.length >= 2 ? parts[0].trim() : 'Liên Quân';
+			const hero_name = parts.length >= 2 ? parts[0].trim() : '';
 			const skin_name = parts.length >= 2 ? parts.slice(1).join(' - ').trim() : cleaned;
 			return {
-				id: `sk-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
-				skin_id: String(15000 + i),
+				id: `txt-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
 				skin_name,
 				hero_name,
 				grade,
 				crop_x: 50,
 				crop_y: 25,
+				zoom: 100,
 			};
 		});
+		setSkins((prev) => [...prev, ...added]);
+		setTextInput('');
+		setStatusText(`Đã thêm ${added.length} skin vào lưới ghép ảnh`);
+		toast.success(`Đã thêm ${added.length} skin!`);
 	};
 
-	const handleCheckAndMerge = async () => {
-		const raw = checkInput.trim();
-		if (!raw) {
-			toast.error('Vui lòng nhập TàiKhoan|MậtKhẩu hoặc dán danh sách tên Skin');
-			return;
-		}
-
-		const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-		const looksLikeAccount = lines.length === 1 && /^[^|\s]+\|[^|\s]+/.test(lines[0]);
-
-		if (!looksLikeAccount) {
-			const parsed = parseSkinsFromText(raw);
-			setSkins((prev) => [...prev, ...parsed]);
-			setStatusText(`Đã nạp ${parsed.length} skin từ văn bản check`);
-			toast.success(`Đã thêm ${parsed.length} skin vào bố cục ghép ảnh`);
-			return;
-		}
-
-		if (!isAuthenticated) {
-			toast.error('Vui lòng đăng nhập để chạy Check Ghép Ảnh qua API');
-			return;
-		}
-
-		setChecking(true);
-		setApiBannerUrl('');
-		setStatusText('Đang kết nối API lấy thông tin & danh sách skin...');
-		try {
-			const reqId = `ghep-check-${user?.id_nguoi_dung || 0}-${Date.now()}`;
-			// Use check-anh-skin-lq (112) to get skin images & account info
-			const createRes = await apiRequest<{ order_id: string | number; request_id: string }>(
-				'/tools/order/create',
-				{
-					method: 'POST',
-					body: JSON.stringify({
-						tool_key: 'check-anh-skin-lq',
-						accounts: [lines[0]],
-						workers: 5,
-						request_id: reqId,
-					}),
-				},
-			);
-			await refreshUser();
-
-			const orderId = String(createRes.data?.order_id ?? '');
-			if (!orderId) {
-				throw new Error('Không nhận được mã đơn từ máy chủ Tool');
-			}
-
-			if (onOrderCreated) {
-				onOrderCreated(orderId, createRes.data?.request_id || reqId);
-			}
-
-			let parsedData: ReturnType<typeof extractSkinsFromPayload> = { skins: [] };
-			let rawFallbackText = '';
-
-			for (let attempt = 0; attempt < 15; attempt++) {
-				await new Promise((r) => setTimeout(r, 2500));
-				const [stRes, accRes] = await Promise.all([
-					apiRequest<Record<string, unknown>>(`/tools/order/${encodeURIComponent(orderId)}`),
-					apiRequest<unknown>(`/tools/order/account/${encodeURIComponent(orderId)}`).catch(() => ({ data: [] })),
-				]);
-
-				const st = stRes.data ?? {};
-				const fromStatus = extractSkinsFromPayload(st);
-				const fromAccounts = extractSkinsFromPayload(accRes.data);
-
-				if (fromAccounts.skins.length > 0 || fromAccounts.bannerUrl) {
-					parsedData = fromAccounts;
-				} else if (fromStatus.skins.length > 0 || fromStatus.bannerUrl) {
-					parsedData = fromStatus;
-				}
-
-				if (Array.isArray(accRes.data) && accRes.data.length > 0) {
-					const first = accRes.data[0] as Record<string, unknown>;
-					rawFallbackText = String(first.result ?? first.skins ?? first.message ?? '');
-				}
-
-				const statusStr = String(st.status ?? '').toLowerCase();
-				if (
-					st.done === true ||
-					st.finished === true ||
-					['completed', 'complete', 'done', 'success', 'failed', 'error', 'cancelled', 'canceled'].includes(statusStr)
-				) {
-					break;
-				}
-			}
-
-			if (parsedData.bannerUrl) {
-				setApiBannerUrl(parsedData.bannerUrl);
-			}
-			if (parsedData.heroCount !== undefined) setHeroCount(parsedData.heroCount);
-			if (parsedData.skinCount !== undefined) setSkinCount(parsedData.skinCount);
-			if (parsedData.stats) setProfileStats(parsedData.stats);
-
-			if (parsedData.skins.length > 0) {
-				setSkins(parsedData.skins);
-				setStatusText(`Đã tải danh sách: ${parsedData.skins.length} skin${parsedData.heroCount ? ` - ${parsedData.heroCount} tướng` : ''}`);
-				toast.success(`Đã nạp ${parsedData.skins.length} skin vào khung ghép ảnh!`);
-			} else if (parsedData.bannerUrl) {
-				setStatusText(`Đã nhận ảnh kết quả từ đơn #${orderId}`);
-				toast.success('Đã hiển thị ảnh kết quả từ API!');
-			} else if (rawFallbackText.trim()) {
-				const textSkins = parseSkinsFromText(rawFallbackText);
-				setSkins(textSkins);
-				setStatusText(`Đã nạp ${textSkins.length} skin từ đơn #${orderId}`);
-				toast.success(`Đã nạp ${textSkins.length} skin!`);
-			} else {
-				setStatusText(`Đơn #${orderId} đã gửi — xem chi tiết bên dưới`);
-			}
-		} catch (err) {
-			const msg = err instanceof Error ? err.message : 'Check ghép ảnh thất bại';
-			setStatusText(msg);
-			toast.error(msg);
-		} finally {
-			setChecking(false);
-		}
-	};
-
-	const handleUploadLocalSkinImages = async (files: FileList | null) => {
+	const handleUploadSkinImages = async (files: FileList | null) => {
 		if (!files || files.length === 0) return;
 		const added: StudioSkinItem[] = [];
 		for (let i = 0; i < files.length; i++) {
 			const file = files[i];
 			const dataUrl = await readFileAsDataUrl(file);
-			const cleanName = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ');
+			const cleanName = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim();
 			added.push({
-				id: `img-${Date.now()}-${i}`,
-				skin_id: String(16000 + skins.length + i),
+				id: `img-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 5)}`,
 				skin_name: cleanName || `Skin #${skins.length + i + 1}`,
-				hero_name: 'Liên Quân',
-				grade: 'SS',
+				hero_name: '',
+				grade: manualGrade,
 				image_url: dataUrl,
 				crop_x: 50,
-				crop_y: 25,
+				crop_y: 22,
+				zoom: 100,
 			});
 		}
 		setSkins((prev) => [...prev, ...added]);
-		setStatusText(`Đã thêm ${added.length} ảnh skin vào lưới`);
-		toast.success(`Đã thêm ${added.length} ảnh skin`);
+		setStatusText(`Đã nạp ${added.length} ảnh skin — kéo thả để đổi vị trí`);
+		toast.success(`Đã thêm ${added.length} ảnh skin!`);
 	};
 
 	const handleAddManualSkin = () => {
-		if (!manualSkinName.trim()) {
-			toast.error('Vui lòng nhập tên Skin');
+		if (!manualSkinName.trim() && !manualImgUrl.trim()) {
+			toast.error('Vui lòng nhập tên Skin hoặc dán link ảnh');
 			return;
 		}
 		setSkins((prev) => [
 			...prev,
 			{
 				id: `man-${Date.now()}`,
-				skin_id: String(17000 + prev.length),
-				skin_name: manualSkinName.trim(),
-				hero_name: manualHeroName.trim() || 'Liên Quân',
+				skin_name: manualSkinName.trim() || `Skin #${prev.length + 1}`,
+				hero_name: manualHeroName.trim(),
 				grade: manualGrade,
 				image_url: manualImgUrl.trim() || undefined,
 				crop_x: 50,
-				crop_y: 25,
+				crop_y: 22,
+				zoom: 100,
 			},
 		]);
 		setManualSkinName('');
@@ -444,6 +258,7 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 			return next;
 		});
 		setDragIdx(null);
+		setStatusText('Đã đổi vị trí skin thành công');
 	};
 
 	const moveSkin = (idx: number, dir: -1 | 1) => {
@@ -469,45 +284,52 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 			ctx.fillRect(0, 0, canvasW, canvasH);
 			ctx.filter = `brightness(${brightness}%)`;
 
-			// Featured top skin splash (first skin with image)
 			const mainSkin = skins.find((s) => s.image_url) ?? skins[0];
 			if (mainSkin?.image_url) {
 				try {
 					const mImg = await loadImageElement(mainSkin.image_url);
-					ctx.drawImage(mImg, 250, 0, canvasW - 250, canvasH);
+					drawCoveredImage(ctx, mImg, 240, 0, canvasW - 240, canvasH, mainSkin.crop_x, mainSkin.crop_y, mainSkin.zoom);
 				} catch {
 					// Ignore
 				}
 			}
 
-			// Profile vertical card on left
-			if (profileImgUrl) {
+			// Gradient blend left
+			const grad = ctx.createLinearGradient(0, 0, 520, 0);
+			grad.addColorStop(0, bgColor);
+			grad.addColorStop(0.55, 'rgba(10, 21, 41, 0.72)');
+			grad.addColorStop(1, 'rgba(10, 21, 41, 0)');
+			ctx.fillStyle = grad;
+			ctx.fillRect(0, 0, 520, canvasH);
+
+			if (avatarUrl) {
 				try {
-					const pImg = await loadImageElement(profileImgUrl);
-					ctx.drawImage(pImg, 16, 16, 224, showLargeProfile ? 375 : 224);
+					const pImg = await loadImageElement(avatarUrl);
+					drawCoveredImage(ctx, pImg, 16, 16, 224, 375, 50, 25, 100);
+					ctx.strokeStyle = outerBorderColor;
+					ctx.lineWidth = 2;
+					ctx.strokeRect(16, 16, 224, 375);
 				} catch {
 					// Ignore
 				}
 			}
 
-			// 2 golden stat boxes (Tướng / Skin)
 			if (showRegStatBoxes) {
 				ctx.fillStyle = '#0f172a';
-				ctx.fillRect(16, 412, 114, 58);
+				ctx.fillRect(16, 412, 110, 56);
 				ctx.strokeStyle = '#fbbf24';
 				ctx.lineWidth = 2;
-				ctx.strokeRect(16, 412, 114, 58);
+				ctx.strokeRect(16, 412, 110, 56);
 
-				ctx.fillRect(138, 412, 114, 58);
-				ctx.strokeRect(138, 412, 114, 58);
+				ctx.fillRect(134, 412, 110, 56);
+				ctx.strokeRect(134, 412, 110, 56);
 
 				ctx.fillStyle = '#fde047';
-				ctx.font = 'bold italic 20px sans-serif';
-				ctx.fillText(`Tướng: ${heroCount}`, 26, 448);
-				ctx.fillText(`Skin: ${skinCount}`, 148, 448);
+				ctx.font = 'bold italic 19px sans-serif';
+				ctx.fillText(`Tướng: ${heroCount}`, 24, 446);
+				ctx.fillText(`Skin: ${skinCount}`, 144, 446);
 			}
 
-			// Bottom right sub-skin strip (6 skins)
 			if (showRegSubStrip && skins.length > 0) {
 				const strip = skins.slice(0, 6);
 				const cardW = 114;
@@ -524,7 +346,7 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 					if (sk.image_url) {
 						try {
 							const sImg = await loadImageElement(sk.image_url);
-							ctx.drawImage(sImg, x, stripY, cardW, cardH);
+							drawCoveredImage(ctx, sImg, x, stripY, cardW, cardH, sk.crop_x, sk.crop_y, sk.zoom);
 						} catch {
 							// Ignore
 						}
@@ -533,11 +355,20 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 					ctx.lineWidth = Math.max(1, rowBorderWidth);
 					ctx.strokeRect(x, stripY, cardW, cardH);
 
-					ctx.fillStyle = 'rgba(0,0,0,0.76)';
-					ctx.fillRect(x, stripY + cardH - 30, cardW, 30);
+					const tier = TIER_STYLES[sk.grade] ?? TIER_STYLES['BẬC S+'];
+					ctx.fillStyle = tier.bg;
+					ctx.fillRect(x + 18, stripY + 4, cardW - 36, 17);
+					ctx.fillStyle = tier.text;
+					ctx.font = 'bold 10px sans-serif';
+					ctx.textAlign = 'center';
+					ctx.fillText(sk.grade, x + cardW / 2, stripY + 16);
+
+					ctx.fillStyle = 'rgba(0,0,0,0.8)';
+					ctx.fillRect(x, stripY + cardH - 32, cardW, 32);
 					ctx.fillStyle = '#ffffff';
 					ctx.font = 'bold 11px sans-serif';
-					ctx.fillText(sk.skin_name.slice(0, 16), x + 6, stripY + cardH - 10);
+					ctx.fillText(sk.skin_name.slice(0, 16), x + cardW / 2, stripY + cardH - 12);
+					ctx.textAlign = 'left';
 				}
 			}
 
@@ -550,20 +381,23 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 			return canvas;
 		}
 
-		// ACC LOG full grid canvas
-		const cols = Math.max(1, Math.min(18, columns));
-		const visibleRows = Math.max(1, rows);
-		const cardW = 140;
-		const cardH = 192;
-		const gap = 6;
-		const pad = 16;
-		const headerH = profileImgUrl || winrateImgUrl ? 150 : 76;
+		// Authentic Liên Quân 18-col (or custom cols) ACC LOG collage
+		const cols = Math.max(4, Math.min(24, columns));
+		const cardW = 104;
+		const cardH = 148;
+		const gap = 4;
+		const pad = outerBorderWidth + 6;
 
-		const gridW = cols * cardW + (cols - 1) * gap;
-		const canvasW = Math.max(960, gridW + pad * 2 + outerBorderWidth * 2);
-		const actualRows = Math.max(visibleRows, Math.ceil(Math.max(1, skins.length) / cols));
-		const gridH = actualRows * cardH + (actualRows - 1) * gap;
-		const canvasH = outerBorderWidth * 2 + pad * 2 + headerH + gridH + 16;
+		// Calculate total rows needed for Avatar (1 slot in Row 1) + Stats (4 slots in Row 2) + skins
+		const hasTopProfile = showProfileCard;
+		const row1SkinCap = hasTopProfile ? cols - 1 : cols;
+		const row2SkinCap = hasTopProfile ? Math.max(0, cols - 4) : cols;
+		const remainingSkins = Math.max(0, skins.length - row1SkinCap - row2SkinCap);
+		const extraRows = Math.ceil(remainingSkins / cols);
+		const totalRows = Math.max(rows, (hasTopProfile ? 2 : 0) + extraRows, 1);
+
+		const canvasW = pad * 2 + cols * cardW + (cols - 1) * gap;
+		const canvasH = pad * 2 + totalRows * cardH + (totalRows - 1) * gap;
 
 		const canvas = document.createElement('canvas');
 		canvas.width = canvasW;
@@ -574,67 +408,132 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 		ctx.fillRect(0, 0, canvasW, canvasH);
 		ctx.filter = `brightness(${brightness}%)`;
 
-		if (outerBorderWidth > 0) {
-			ctx.strokeStyle = outerBorderColor;
-			ctx.lineWidth = outerBorderWidth * 2;
-			ctx.strokeRect(outerBorderWidth, outerBorderWidth, canvasW - outerBorderWidth * 2, canvasH - outerBorderWidth * 2);
+		const cellX = (c: number) => pad + c * (cardW + gap);
+		const cellY = (r: number) => pad + r * (cardH + gap);
+
+		// Draw Row 1 Col 0 Avatar + Row 2 Cols 0..3 Profile Stats if enabled
+		if (hasTopProfile) {
+			// Avatar box (Row 0, Col 0)
+			const ax = cellX(0);
+			const ay = cellY(0);
+			ctx.fillStyle = '#1e293b';
+			ctx.fillRect(ax, ay, cardW, cardH);
+			if (avatarUrl) {
+				try {
+					const aImg = await loadImageElement(avatarUrl);
+					drawCoveredImage(ctx, aImg, ax, ay, cardW, cardH, 50, 25, 100);
+				} catch {
+					// Ignore
+				}
+			} else {
+				ctx.fillStyle = '#334155';
+				ctx.fillRect(ax, ay, cardW, cardH);
+				ctx.fillStyle = '#94a3b8';
+				ctx.font = 'bold 13px sans-serif';
+				ctx.textAlign = 'center';
+				ctx.fillText('AVATAR', ax + cardW / 2, ay + cardH / 2);
+				ctx.textAlign = 'left';
+			}
+			ctx.strokeStyle = rowBorderColor;
+			ctx.lineWidth = Math.max(1, rowBorderWidth);
+			ctx.strokeRect(ax, ay, cardW, cardH);
+
+			// Level badge
+			if (levelText.trim()) {
+				ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+				ctx.fillRect(ax + cardW - 46, ay + cardH - 22, 44, 20);
+				ctx.fillStyle = '#fde047';
+				ctx.font = 'bold 11px sans-serif';
+				ctx.textAlign = 'center';
+				ctx.fillText(levelText.trim(), ax + cardW - 24, ay + cardH - 8);
+				ctx.textAlign = 'left';
+			}
+
+			// Row 2 Cols 0..3: Profile Stats Card
+			const sx = cellX(0);
+			const sy = cellY(1);
+			const sw = cardW * 4 + gap * 3;
+			const sh = cardH;
+
+			const statsGrad = ctx.createLinearGradient(sx, sy, sx + sw, sy + sh);
+			statsGrad.addColorStop(0, '#0f2547');
+			statsGrad.addColorStop(1, '#1e3a6e');
+			ctx.fillStyle = statsGrad;
+			ctx.fillRect(sx, sy, sw, sh);
+
+			if (customStatsBgUrl) {
+				try {
+					const bgImg = await loadImageElement(customStatsBgUrl);
+					drawCoveredImage(ctx, bgImg, sx, sy, sw, sh, 50, 50, 100);
+				} catch {
+					// Ignore
+				}
+			} else {
+				// Left column inside stats: Tướng & Skin
+				ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+				ctx.fillRect(sx + 6, sy + 6, 98, sh - 12);
+				ctx.fillStyle = '#93c5fd';
+				ctx.font = 'bold 11px sans-serif';
+				ctx.fillText('Tướng', sx + 14, sy + 28);
+				ctx.fillStyle = '#ffffff';
+				ctx.font = 'bold 24px sans-serif';
+				ctx.fillText(String(heroCount), sx + 14, sy + 56);
+
+				ctx.fillStyle = '#93c5fd';
+				ctx.font = 'bold 11px sans-serif';
+				ctx.fillText('Skin', sx + 14, sy + 88);
+				ctx.fillStyle = '#fde047';
+				ctx.font = 'bold 24px sans-serif';
+				ctx.fillText(String(skinCount), sx + 14, sy + 116);
+
+				// Right stats block
+				const rx = sx + 116;
+				ctx.fillStyle = '#bae6fd';
+				ctx.font = 'bold 11px sans-serif';
+				ctx.fillText('Hiện tại:', rx, sy + 28);
+				ctx.fillStyle = '#ffffff';
+				ctx.fillText(currentRank, rx + 58, sy + 28);
+
+				ctx.fillStyle = '#bae6fd';
+				ctx.fillText('Lịch sử:', rx, sy + 52);
+				ctx.fillStyle = '#fde047';
+				ctx.fillText(peakRank, rx + 58, sy + 52);
+
+				ctx.fillStyle = '#ffffff';
+				ctx.font = 'bold 22px sans-serif';
+				ctx.fillText(matchesCount, rx, sy + 100);
+				ctx.fillText(winrateText, rx + 96, sy + 100);
+				ctx.fillText(reputationText, rx + 196, sy + 100);
+
+				ctx.fillStyle = '#93c5fd';
+				ctx.font = 'bold 11px sans-serif';
+				ctx.fillText('Trận', rx, sy + 120);
+				ctx.fillText('Tỷ lệ thắng', rx + 96, sy + 120);
+				ctx.fillText('Uy tín', rx + 196, sy + 120);
+			}
+
+			ctx.strokeStyle = rowBorderColor;
+			ctx.lineWidth = Math.max(1, rowBorderWidth);
+			ctx.strokeRect(sx, sy, sw, sh);
 		}
 
-		const startX = outerBorderWidth + pad;
-		const startY = outerBorderWidth + pad;
-
-		ctx.fillStyle = 'rgba(255,255,255,0.06)';
-		ctx.fillRect(startX, startY, canvasW - (outerBorderWidth + pad) * 2, headerH - 12);
-
-		let textOffsetX = startX + 16;
-		if (profileImgUrl) {
-			try {
-				const pImg = await loadImageElement(profileImgUrl);
-				const boxSize = showLargeProfile ? 116 : 80;
-				ctx.drawImage(pImg, startX + 16, startY + 12, boxSize, boxSize);
-				ctx.strokeStyle = outerBorderColor;
-				ctx.lineWidth = 2;
-				ctx.strokeRect(startX + 16, startY + 12, boxSize, boxSize);
-				textOffsetX = startX + boxSize + 28;
-			} catch {
-				// Ignore
+		// Map each skin index to (row, col) slot skipping Avatar & Profile Stats
+		const slots: { r: number; c: number }[] = [];
+		for (let r = 0; r < totalRows; r++) {
+			for (let c = 0; c < cols; c++) {
+				if (hasTopProfile) {
+					if (r === 0 && c === 0) continue;
+					if (r === 1 && c < 4) continue;
+				}
+				slots.push({ r, c });
 			}
 		}
 
-		ctx.fillStyle = '#2563eb';
-		ctx.fillRect(textOffsetX, startY + 14, 118, 28);
-		ctx.fillStyle = '#ffffff';
-		ctx.font = 'bold 15px sans-serif';
-		ctx.fillText('ACC LOG', textOffsetX + 24, startY + 34);
-
-		ctx.fillStyle = '#f8fafc';
-		ctx.font = 'bold 24px sans-serif';
-		ctx.fillText(`TƯỚNG: ${heroCount}   •   SKIN: ${skinCount}`, textOffsetX + 136, startY + 37);
-
-		if (avatarCaption.trim()) {
-			ctx.fillStyle = '#fbbf24';
-			ctx.font = 'bold 16px sans-serif';
-			ctx.fillText(avatarCaption.trim(), textOffsetX, startY + 66);
-		}
-
-		if (winrateImgUrl) {
-			try {
-				const wImg = await loadImageElement(winrateImgUrl);
-				const wH = headerH - 28;
-				const wW = Math.round((wImg.width / Math.max(1, wImg.height)) * wH);
-				ctx.drawImage(wImg, canvasW - startX - wW - 12, startY + 10, wW, wH);
-			} catch {
-				// Ignore
-			}
-		}
-
-		const gridStartY = startY + headerH;
-		for (let i = 0; i < skins.length; i++) {
+		for (let i = 0; i < skins.length && i < slots.length; i++) {
 			const sk = skins[i];
-			const col = i % cols;
-			const row = Math.floor(i / cols);
-			const x = startX + col * (cardW + gap);
-			const y = gridStartY + row * (cardH + gap);
+			const { r, c } = slots[i];
+			const x = cellX(c);
+			const y = cellY(r);
 
 			ctx.fillStyle = '#1e293b';
 			ctx.fillRect(x, y, cardW, cardH);
@@ -642,10 +541,16 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 			if (sk.image_url) {
 				try {
 					const sImg = await loadImageElement(sk.image_url);
-					ctx.drawImage(sImg, x, y, cardW, cardH);
+					drawCoveredImage(ctx, sImg, x, y, cardW, cardH, sk.crop_x, sk.crop_y, sk.zoom);
 				} catch {
-					// Keep solid fallback
+					// Keep gradient fallback
 				}
+			} else {
+				const cardGrad = ctx.createLinearGradient(x, y, x, y + cardH);
+				cardGrad.addColorStop(0, '#1e3a5f');
+				cardGrad.addColorStop(1, '#0f172a');
+				ctx.fillStyle = cardGrad;
+				ctx.fillRect(x, y, cardW, cardH);
 			}
 
 			if (rowBorderWidth > 0) {
@@ -654,111 +559,109 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 				ctx.strokeRect(x, y, cardW, cardH);
 			}
 
-			const gStyle = GRADE_COLORS[sk.grade] ?? { bg: '#2563eb', text: '#ffffff' };
-			ctx.fillStyle = gStyle.bg;
-			ctx.fillRect(x + 5, y + 5, 38, 20);
-			ctx.fillStyle = gStyle.text;
-			ctx.font = 'bold 11px sans-serif';
-			ctx.fillText(sk.grade, x + 11, y + 19);
+			// Top centered Tier Badge
+			const tier = TIER_STYLES[sk.grade] ?? TIER_STYLES['BẬC S+'];
+			const badgeW = Math.min(cardW - 14, 72);
+			const badgeX = x + (cardW - badgeW) / 2;
+			ctx.fillStyle = tier.bg;
+			ctx.fillRect(badgeX, y + 3, badgeW, 16);
+			ctx.strokeStyle = tier.border;
+			ctx.lineWidth = 1;
+			ctx.strokeRect(badgeX, y + 3, badgeW, 16);
+			ctx.fillStyle = tier.text;
+			ctx.font = 'bold 9px sans-serif';
+			ctx.textAlign = 'center';
+			ctx.fillText(sk.grade, x + cardW / 2, y + 14);
 
-			ctx.fillStyle = 'rgba(0,0,0,0.75)';
-			ctx.fillRect(x, y + cardH - 40, cardW, 40);
-			ctx.fillStyle = '#fbbf24';
-			ctx.font = 'bold 10px sans-serif';
-			ctx.fillText(sk.hero_name.slice(0, 16), x + 6, y + cardH - 24);
+			// Bottom gradient & centered skin name
+			const botGrad = ctx.createLinearGradient(x, y + cardH - 42, x, y + cardH);
+			botGrad.addColorStop(0, 'rgba(0,0,0,0)');
+			botGrad.addColorStop(0.45, 'rgba(0,0,0,0.82)');
+			botGrad.addColorStop(1, 'rgba(0,0,0,0.94)');
+			ctx.fillStyle = botGrad;
+			ctx.fillRect(x, y + cardH - 42, cardW, 42);
+
 			ctx.fillStyle = '#ffffff';
-			ctx.font = 'bold 11px sans-serif';
-			ctx.fillText(sk.skin_name.slice(0, 18), x + 6, y + cardH - 8);
+			ctx.font = 'bold 10px sans-serif';
+			ctx.fillText(sk.skin_name.slice(0, 16), x + cardW / 2, y + cardH - 10);
+			if (sk.hero_name) {
+				ctx.fillStyle = '#93c5fd';
+				ctx.font = 'bold 9px sans-serif';
+				ctx.fillText(sk.hero_name.slice(0, 16), x + cardW / 2, y + cardH - 23);
+			}
+			ctx.textAlign = 'left';
 		}
 
+		// Optional diagonal watermark
+		if (watermarkText.trim()) {
+			ctx.save();
+			ctx.globalAlpha = 0.18;
+			ctx.fillStyle = '#ffffff';
+			ctx.font = 'bold 28px sans-serif';
+			ctx.rotate((-24 * Math.PI) / 180);
+			for (let wy = -canvasH; wy < canvasH * 2; wy += 180) {
+				for (let wx = -canvasW; wx < canvasW * 2; wx += 320) {
+					ctx.fillText(watermarkText.trim(), wx, wy);
+				}
+			}
+			ctx.restore();
+		}
+
+		if (outerBorderWidth > 0) {
+			ctx.strokeStyle = outerBorderColor;
+			ctx.lineWidth = outerBorderWidth * 2;
+			ctx.strokeRect(outerBorderWidth, outerBorderWidth, canvasW - outerBorderWidth * 2, canvasH - outerBorderWidth * 2);
+		}
 		ctx.filter = 'none';
 		return canvas;
 	}, [
 		accMode,
-		avatarCaption,
+		avatarUrl,
 		bgColor,
 		brightness,
 		columns,
+		currentRank,
+		customStatsBgUrl,
 		heroCount,
+		levelText,
+		matchesCount,
 		outerBorderColor,
 		outerBorderWidth,
-		profileImgUrl,
+		peakRank,
+		reputationText,
 		rowBorderColor,
 		rowBorderWidth,
 		rows,
-		showLargeProfile,
+		showProfileCard,
 		showRegStatBoxes,
 		showRegSubStrip,
 		skinCount,
 		skins,
-		winrateImgUrl,
+		watermarkText,
+		winrateText,
 	]);
 
-	const handleExportAndSave = async () => {
-		if (skins.length === 0 && !profileImgUrl && !winrateImgUrl && !apiBannerUrl) {
-			toast.error('Vui lòng thêm ít nhất 1 skin hoặc ảnh profile trước khi xuất banner');
+	const handleExportPng = async () => {
+		if (skins.length === 0 && !avatarUrl && !customStatsBgUrl) {
+			toast.error('Vui lòng tải ảnh Skin hoặc thêm danh sách Skin trước khi xuất ảnh');
 			return;
 		}
 		setExporting(true);
 		try {
-			if (apiBannerUrl && skins.length === 0) {
-				const a = document.createElement('a');
-				a.href = apiBannerUrl;
-				a.target = '_blank';
-				a.download = `banner-lien-quan-${Date.now()}.png`;
-				a.click();
-			} else {
-				const canvas = await drawBannerToCanvas();
-				const pngUrl = canvas.toDataURL('image/png');
-				const a = document.createElement('a');
-				a.href = pngUrl;
-				a.download = `banner-${accMode === 'ACC REG' ? 'reg' : 'log'}-${Date.now()}.png`;
-				a.click();
-			}
-
-			if (isAuthenticated && skins.length > 0) {
-				const reqId = `ghep-${user?.id_nguoi_dung || 0}-${Date.now()}`;
-				try {
-					const res = await apiRequest<{ order_id?: string | number; request_id?: string }>(
-						'/tools/order/create',
-						{
-							method: 'POST',
-							body: JSON.stringify({
-								tool_key: 'ghep-anh-lien-quan',
-								skins: skins.map((s) => ({
-									skin_id: s.skin_id,
-									skin_name: s.skin_name,
-									hero_name: s.hero_name,
-									grade: s.grade,
-								})),
-								options: {},
-								request_id: reqId,
-							}),
-						},
-					);
-					if (res.data?.order_id && onOrderCreated) {
-						onOrderCreated(String(res.data.order_id), res.data.request_id || reqId);
-					}
-				} catch {
-					// Local PNG already downloaded
-				}
-			}
-
-			setStatusText(`Đã xuất ảnh Banner (${skins.length} mục) thành công!`);
-			toast.success('Đã xuất và tải xuống ảnh Banner!');
+			const canvas = await drawBannerToCanvas();
+			const pngUrl = canvas.toDataURL('image/png');
+			const a = document.createElement('a');
+			a.href = pngUrl;
+			a.download = `banner-lien-quan-${accMode === 'ACC REG' ? 'reg' : 'log'}-${Date.now()}.png`;
+			a.click();
+			setStatusText(`Đã xuất ảnh PNG (${canvas.width}×${canvas.height}px) thành công!`);
+			toast.success(`Đã xuất ảnh Banner (${canvas.width}×${canvas.height}px)!`);
 		} catch (err) {
-			toast.error(err instanceof Error ? err.message : 'Xuất ảnh banner thất bại');
+			toast.error(err instanceof Error ? err.message : 'Xuất ảnh thất bại');
 		} finally {
 			setExporting(false);
 		}
 	};
-
-	const activeBadges: string[] = [];
-	if (enableVip) activeBadges.push(`🏅 ${vipLevel}`);
-	if (enableRename) activeBadges.push(`🪪 Đổi tên: ${renameCount}`);
-	if (enableGiayS) activeBadges.push(`📜 Giấy S: ${giaySCount}`);
-	if (enableTuyetSac) activeBadges.push(`✨ Tuyệt sắc: ${tuyetSacCount}`);
-	if (enableQuanHuy) activeBadges.push(`💎 Quân huy: ${quanHuyCount.toLocaleString('vi-VN')}`);
 
 	const regMainSkin = skins.find((s) => s.image_url) ?? skins[0];
 	const regSubStrip = skins.slice(0, 6);
@@ -768,9 +671,9 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 			{/* Top Studio Bar */}
 			<div className="skin-studio-topbar">
 				<div className="skin-studio-top-left">
-					<span className="skin-studio-brand">⚡ TOOL GHÉP ẢNH LIÊN QUÂN</span>
+					<span className="skin-studio-brand">⚡ STUDIO GHÉP ẢNH LIÊN QUÂN</span>
 					<span className="skin-studio-price-chip">
-						{apiPrice > 0 ? `${apiPrice.toLocaleString('vi-VN')}đ / Mục` : '0đ / Mục'}
+						{apiPrice > 0 ? `${apiPrice.toLocaleString('vi-VN')}đ` : 'Miễn phí 100%'}
 					</span>
 				</div>
 
@@ -780,14 +683,14 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 						onClick={() => handleSwitchMode('ACC LOG')}
 						className={`skin-studio-mode-btn ${accMode === 'ACC LOG' ? 'active-log' : ''}`}
 					>
-						🔥 ACC LOG
+						🔥 ACC LOG (Lưới 18 cột)
 					</button>
 					<button
 						type="button"
 						onClick={() => handleSwitchMode('ACC REG')}
 						className={`skin-studio-mode-btn ${accMode === 'ACC REG' ? 'active-reg' : ''}`}
 					>
-						⭐ ACC REG
+						⭐ ACC REG (Splash + 6 Skin)
 					</button>
 				</div>
 
@@ -829,400 +732,236 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 
 			{/* Main 2-column Studio Body */}
 			<div className="skin-studio-grid">
-				{/* Left Controls */}
+				{/* Left Studio Controls */}
 				<div className="skin-studio-controls">
-					{/* Step 1 */}
+					{/* Step 1: Add Skin Images / Text */}
 					<div className="skin-studio-box">
-						<div className="skin-studio-box-title">
-							{accMode === 'ACC REG' ? '1. NHẬP TÀI KHOẢN (ACC REG)' : '1. NHẬP TÀI KHOẢN HOẶC TEXT CHECK'}
+						<div className="skin-studio-box-title">1. TẢI ẢNH SKIN / THÊM SKIN VÀO LƯỚI</div>
+						<button
+							type="button"
+							onClick={() => skinFilesInputRef.current?.click()}
+							className="skin-studio-btn skin-studio-btn--green"
+						>
+							🖼️ Chọn Nhiều Ảnh Skin Từ Máy...
+						</button>
+						<input
+							ref={skinFilesInputRef}
+							type="file"
+							accept="image/*"
+							multiple
+							onChange={(e) => {
+								void handleUploadSkinImages(e.target.files);
+								e.target.value = '';
+							}}
+							style={{ display: 'none' }}
+						/>
+
+						<div style={{ display: 'grid', gridTemplateColumns: '1fr 0.75fr 84px', gap: '5px' }}>
+							<input
+								type="text"
+								placeholder="Tên Skin..."
+								value={manualSkinName}
+								onChange={(e) => setManualSkinName(e.target.value)}
+								className="skin-studio-input"
+							/>
+							<input
+								type="text"
+								placeholder="Tướng..."
+								value={manualHeroName}
+								onChange={(e) => setManualHeroName(e.target.value)}
+								className="skin-studio-input"
+							/>
+							<select
+								value={manualGrade}
+								onChange={(e) => setManualGrade(e.target.value)}
+								className="skin-studio-input"
+								style={{ padding: '6px 4px' }}
+							>
+								{TIER_OPTIONS.map((t) => (
+									<option key={t} value={t}>{t}</option>
+								))}
+							</select>
 						</div>
+						<div style={{ display: 'flex', gap: '5px' }}>
+							<input
+								type="text"
+								placeholder="Link ảnh skin (tùy chọn)..."
+								value={manualImgUrl}
+								onChange={(e) => setManualImgUrl(e.target.value)}
+								className="skin-studio-input"
+								style={{ flex: 1 }}
+							/>
+							<button
+								type="button"
+								onClick={handleAddManualSkin}
+								className="skin-studio-mini-btn"
+								style={{ background: '#2563eb', color: '#fff', border: 'none' }}
+							>
+								+ Thêm
+							</button>
+						</div>
+
 						<textarea
 							rows={2}
-							placeholder="Nhập TàiKhoan|MậtKhẩu hoặc dán danh sách tên Skin..."
-							value={checkInput}
-							onChange={(e) => setCheckInput(e.target.value)}
+							placeholder="Hoặc dán nhiều tên skin (mỗi dòng 1 skin)..."
+							value={textInput}
+							onChange={(e) => setTextInput(e.target.value)}
 							className="skin-studio-input"
-							style={{ fontFamily: 'monospace', resize: 'vertical' }}
+							style={{ resize: 'vertical' }}
 						/>
 						<button
 							type="button"
-							disabled={checking}
-							onClick={() => void handleCheckAndMerge()}
-							className="skin-studio-btn skin-studio-btn--green"
+							onClick={handleAddFromText}
+							className="skin-studio-btn skin-studio-btn--blue"
 						>
-							{checking
-								? '⏳ Đang Check & Lấy Ảnh...'
-								: accMode === 'ACC REG'
-									? '⚡ CHECK & GHÉP REG'
-									: '⚡ CHECK GHÉP ẢNH'}
+							+ Nạp Danh Sách Tên Skin
 						</button>
-
-						{/* Quick manual add / upload skin images */}
-						<div style={{ marginTop: '6px', paddingTop: '8px', borderTop: '1px dashed #334155', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-							<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
-								<span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#94a3b8' }}>
-									Hoặc tải ảnh / thêm skin tay:
-								</span>
-								<label className="skin-studio-mini-btn">
-									+ Tải ảnh Skin
-									<input
-										ref={skinFilesInputRef}
-										type="file"
-										accept="image/*"
-										multiple
-										onChange={(e) => {
-											void handleUploadLocalSkinImages(e.target.files);
-											e.target.value = '';
-										}}
-										style={{ display: 'none' }}
-									/>
-								</label>
-							</div>
-							<div style={{ display: 'grid', gridTemplateColumns: '1fr 0.8fr 62px', gap: '5px' }}>
-								<input
-									type="text"
-									placeholder="Tên Skin..."
-									value={manualSkinName}
-									onChange={(e) => setManualSkinName(e.target.value)}
-									className="skin-studio-input"
-								/>
-								<input
-									type="text"
-									placeholder="Tướng..."
-									value={manualHeroName}
-									onChange={(e) => setManualHeroName(e.target.value)}
-									className="skin-studio-input"
-								/>
-								<select
-									value={manualGrade}
-									onChange={(e) => setManualGrade(e.target.value)}
-									className="skin-studio-input"
-									style={{ padding: '6px 4px' }}
-								>
-									<option value="SSS">SSS</option>
-									<option value="SS">SS</option>
-									<option value="S+">S+</option>
-									<option value="S">S</option>
-									<option value="EVO">EVO</option>
-									<option value="HH">HH</option>
-									<option value="A">A</option>
-								</select>
-							</div>
-							<div style={{ display: 'flex', gap: '5px' }}>
-								<input
-									type="text"
-									placeholder="Link ảnh skin (tùy chọn)..."
-									value={manualImgUrl}
-									onChange={(e) => setManualImgUrl(e.target.value)}
-									className="skin-studio-input"
-									style={{ flex: 1 }}
-								/>
-								<button
-									type="button"
-									onClick={handleAddManualSkin}
-									className="skin-studio-mini-btn"
-									style={{ background: '#2563eb', color: '#fff', border: 'none' }}
-								>
-									+ Thêm
-								</button>
-							</div>
-						</div>
 					</div>
 
-					{/* Step 2: Profile Image */}
+					{/* Step 2: Avatar & Profile Stats */}
 					<div className="skin-studio-box">
-						<div className="skin-studio-box-title">
-							{accMode === 'ACC REG' ? '2. ẢNH PROFILE DỌC (GAME)' : '2. ẢNH PROFILE (TỰ ĐỘNG CẮT THÔNG SỐ)'}
-						</div>
+						<div className="skin-studio-box-title">2. AVATAR &amp; BẢNG THÔNG SỐ LIÊN QUÂN</div>
 						<div style={{ display: 'flex', gap: '6px' }}>
 							<button
 								type="button"
-								onClick={() => profileInputRef.current?.click()}
-								className={`skin-studio-btn ${accMode === 'ACC REG' ? 'skin-studio-btn--amber' : 'skin-studio-btn--purple'}`}
+								onClick={() => avatarInputRef.current?.click()}
+								className="skin-studio-btn skin-studio-btn--purple"
 								style={{ flex: 1 }}
 							>
-								{accMode === 'ACC REG' ? '📂 Chọn Ảnh Profile Dọc...' : '🖼️ Chọn Ảnh Profile...'}
+								🖼️ Chọn Ảnh Avatar...
 							</button>
 							<button
 								type="button"
-								onClick={() => setProfileImgUrl('')}
+								onClick={() => setAvatarUrl('')}
 								className="skin-studio-btn skin-studio-btn--red"
 								style={{ width: 'auto', padding: '8px 12px' }}
 							>
-								🗑️ Xóa
+								🗑️
 							</button>
 							<input
-								ref={profileInputRef}
+								ref={avatarInputRef}
 								type="file"
 								accept="image/*"
 								onChange={async (e) => {
 									const f = e.target.files?.[0];
-									if (f) {
-										setProfileImgUrl(await readFileAsDataUrl(f));
-										setStatusText('Đã nạp ảnh Profile');
-									}
+									if (f) setAvatarUrl(await readFileAsDataUrl(f));
 									e.target.value = '';
 								}}
 								style={{ display: 'none' }}
 							/>
 						</div>
-						<div style={{ fontSize: '0.72rem', fontStyle: 'italic', color: profileImgUrl ? '#34d399' : '#94a3b8' }}>
-							{profileImgUrl ? '✓ Đã nạp ảnh profile' : 'Chưa nạp profile (Dùng thông số chuẩn)'}
+
+						<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '5px' }}>
+							<div>
+								<label style={{ fontSize: '0.7rem', color: '#94a3b8', fontWeight: 700 }}>Level</label>
+								<input type="text" value={levelText} onChange={(e) => setLevelText(e.target.value)} className="skin-studio-input" />
+							</div>
+							<div>
+								<label style={{ fontSize: '0.7rem', color: '#94a3b8', fontWeight: 700 }}>Tướng</label>
+								<input type="number" min={0} value={heroCount} onChange={(e) => setHeroCount(Number(e.target.value))} className="skin-studio-input" />
+							</div>
+							<div>
+								<label style={{ fontSize: '0.7rem', color: '#94a3b8', fontWeight: 700 }}>Skin</label>
+								<input type="number" min={0} value={skinCount} onChange={(e) => setSkinCount(Number(e.target.value))} className="skin-studio-input" />
+							</div>
 						</div>
 
-						{accMode === 'ACC REG' ? (
+						{accMode === 'ACC LOG' ? (
 							<>
-								<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', fontSize: '0.76rem', fontWeight: 700, color: '#e2e8f0' }}>
-									<label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px' }}>
-										<span>Tướng:</span>
-										<input
-											type="number"
-											min={0}
-											value={heroCount}
-											onChange={(e) => setHeroCount(Number(e.target.value))}
-											className="skin-studio-input"
-											style={{ width: '74px', padding: '4px 6px' }}
-										/>
-									</label>
-									<label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px' }}>
-										<span>Skin:</span>
-										<input
-											type="number"
-											min={0}
-											value={skinCount}
-											onChange={(e) => setSkinCount(Number(e.target.value))}
-											className="skin-studio-input"
-											style={{ width: '74px', padding: '4px 6px' }}
-										/>
-									</label>
+								<label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.75rem', fontWeight: 700, color: '#e2e8f0', cursor: 'pointer' }}>
+									<input type="checkbox" checked={showProfileCard} onChange={(e) => setShowProfileCard(e.target.checked)} />
+									<span>Hiện ô Avatar (Hàng 1) &amp; Thông số (Hàng 2)</span>
+								</label>
+
+								<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px' }}>
+									<input type="text" placeholder="Rank hiện tại" value={currentRank} onChange={(e) => setCurrentRank(e.target.value)} className="skin-studio-input" />
+									<input type="text" placeholder="Rank lịch sử" value={peakRank} onChange={(e) => setPeakRank(e.target.value)} className="skin-studio-input" />
 								</div>
-								<label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.76rem', fontWeight: 700, color: '#e2e8f0', cursor: 'pointer' }}>
-									<input type="checkbox" checked={showLargeProfile} onChange={(e) => setShowLargeProfile(e.target.checked)} />
-									<span>Hiện ảnh profile lớn phía trên</span>
-								</label>
-								<label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.76rem', fontWeight: 700, color: '#e2e8f0', cursor: 'pointer' }}>
-									<input type="checkbox" checked={showRegStatBoxes} onChange={(e) => setShowRegStatBoxes(e.target.checked)} />
-									<span>Vẽ 2 Ô Thông Số (Tướng / Skin)</span>
-								</label>
-								<label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.76rem', fontWeight: 700, color: '#e2e8f0', cursor: 'pointer' }}>
-									<input type="checkbox" checked={showRegSubStrip} onChange={(e) => setShowRegSubStrip(e.target.checked)} />
-									<span>Hiện Dải Skin Con (Tầng 2)</span>
-								</label>
-							</>
-						) : (
-							<>
-								<div>
-									<label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#e2e8f0', marginBottom: '3px' }}>
-										Chữ dưới avatar
-									</label>
-									<input
-										type="text"
-										placeholder="Ví dụ: idht:1024"
-										value={avatarCaption}
-										onChange={(e) => setAvatarCaption(e.target.value)}
-										className="skin-studio-input"
-									/>
+								<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '5px' }}>
+									<input type="text" placeholder="Số trận" value={matchesCount} onChange={(e) => setMatchesCount(e.target.value)} className="skin-studio-input" />
+									<input type="text" placeholder="Tỷ lệ thắng" value={winrateText} onChange={(e) => setWinrateText(e.target.value)} className="skin-studio-input" />
+									<input type="text" placeholder="Uy tín" value={reputationText} onChange={(e) => setReputationText(e.target.value)} className="skin-studio-input" />
 								</div>
-								<label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.76rem', fontWeight: 700, color: '#e2e8f0', cursor: 'pointer' }}>
-									<input
-										type="checkbox"
-										checked={showLargeProfile}
-										onChange={(e) => setShowLargeProfile(e.target.checked)}
-									/>
-									<span>Hiện ảnh profile lớn phía trên</span>
-								</label>
-							</>
-						)}
-					</div>
 
-					{/* Step 3: VIP & Items */}
-					<div className="skin-studio-box">
-						<div className="skin-studio-box-title">3. THÊM VIP &amp; VẬT PHẨM</div>
-						<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', fontSize: '0.75rem', color: '#e2e8f0' }}>
-							<label style={{ display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 700 }}>
-								<input type="checkbox" checked={enableVip} onChange={(e) => setEnableVip(e.target.checked)} />
-								<span>🏅 Mức VIP</span>
-								<select
-									value={vipLevel}
-									onChange={(e) => setVipLevel(e.target.value)}
-									className="skin-studio-input"
-									style={{ padding: '3px 4px', width: '64px' }}
-								>
-									{Array.from({ length: 10 }, (_, i) => `VIP ${i + 1}`).map((v) => (
-										<option key={v} value={v}>{v}</option>
-									))}
-								</select>
-							</label>
-
-							<label style={{ display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 700 }}>
-								<input type="checkbox" checked={enableRename} onChange={(e) => setEnableRename(e.target.checked)} />
-								<span>🪪 Đổi tên</span>
-								<input
-									type="number"
-									min={0}
-									value={renameCount}
-									onChange={(e) => setRenameCount(Number(e.target.value))}
-									className="skin-studio-input"
-									style={{ padding: '3px 5px', width: '50px' }}
-								/>
-							</label>
-
-							<label style={{ display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 700 }}>
-								<input type="checkbox" checked={enableGiayS} onChange={(e) => setEnableGiayS(e.target.checked)} />
-								<span>📜 Giấy S</span>
-								<input
-									type="number"
-									min={0}
-									value={giaySCount}
-									onChange={(e) => setGiaySCount(Number(e.target.value))}
-									className="skin-studio-input"
-									style={{ padding: '3px 5px', width: '50px' }}
-								/>
-							</label>
-
-							<label style={{ display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 700 }}>
-								<input type="checkbox" checked={enableTuyetSac} onChange={(e) => setEnableTuyetSac(e.target.checked)} />
-								<span>✨ Tuyệt sắc</span>
-								<input
-									type="number"
-									min={0}
-									value={tuyetSacCount}
-									onChange={(e) => setTuyetSacCount(Number(e.target.value))}
-									className="skin-studio-input"
-									style={{ padding: '3px 5px', width: '50px' }}
-								/>
-							</label>
-						</div>
-
-						<label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', fontSize: '0.75rem', fontWeight: 700, color: '#e2e8f0' }}>
-							<span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-								<input type="checkbox" checked={enableQuanHuy} onChange={(e) => setEnableQuanHuy(e.target.checked)} />
-								<span>💎 Quân huy</span>
-							</span>
-							<input
-								type="number"
-								min={0}
-								value={quanHuyCount}
-								onChange={(e) => setQuanHuyCount(Number(e.target.value))}
-								className="skin-studio-input"
-								style={{ padding: '4px 6px', width: '110px' }}
-							/>
-						</label>
-					</div>
-
-					{/* Step 3B & 4 (ACC LOG only) */}
-					{accMode === 'ACC LOG' && (
-						<>
-							<div className="skin-studio-box">
-								<div className="skin-studio-box-title">3B. ẢNH TỶ LỆ THẮNG DẠNG ĐỨNG</div>
-								<div style={{ display: 'flex', gap: '6px' }}>
+								<div style={{ display: 'flex', gap: '6px', marginTop: '2px' }}>
 									<button
 										type="button"
-										onClick={() => winrateInputRef.current?.click()}
+										onClick={() => statsBgInputRef.current?.click()}
 										className="skin-studio-btn skin-studio-btn--amber"
-										style={{ flex: 1 }}
+										style={{ flex: 1, padding: '7px 10px', fontSize: '0.75rem' }}
 									>
-										✨ Chọn Ảnh Tỷ Lệ Thắng Dọc...
+										✨ Hoặc Tải Ảnh Thông Số Riêng...
 									</button>
-									<button
-										type="button"
-										onClick={() => setWinrateImgUrl('')}
-										className="skin-studio-btn skin-studio-btn--red"
-										style={{ width: 'auto', padding: '8px 12px' }}
-									>
-										🗑️ Xóa
-									</button>
+									{customStatsBgUrl && (
+										<button
+											type="button"
+											onClick={() => setCustomStatsBgUrl('')}
+											className="skin-studio-btn skin-studio-btn--red"
+											style={{ width: 'auto', padding: '7px 10px' }}
+										>
+											✕
+										</button>
+									)}
 									<input
-										ref={winrateInputRef}
+										ref={statsBgInputRef}
 										type="file"
 										accept="image/*"
 										onChange={async (e) => {
 											const f = e.target.files?.[0];
-											if (f) {
-												setWinrateImgUrl(await readFileAsDataUrl(f));
-												setStatusText('Đã nạp ảnh tỷ lệ thắng');
-											}
+											if (f) setCustomStatsBgUrl(await readFileAsDataUrl(f));
 											e.target.value = '';
 										}}
 										style={{ display: 'none' }}
 									/>
 								</div>
-								<div style={{ fontSize: '0.72rem', fontStyle: 'italic', color: winrateImgUrl ? '#34d399' : '#94a3b8' }}>
-									{winrateImgUrl ? '✓ Đã nạp ảnh tỷ lệ thắng' : 'Chưa nạp ảnh tỷ lệ thắng'}
-								</div>
-							</div>
+							</>
+						) : (
+							<>
+								<label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.75rem', fontWeight: 700, color: '#e2e8f0', cursor: 'pointer' }}>
+									<input type="checkbox" checked={showRegStatBoxes} onChange={(e) => setShowRegStatBoxes(e.target.checked)} />
+									<span>Vẽ 2 Ô Thông Số (Tướng / Skin)</span>
+								</label>
+								<label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.75rem', fontWeight: 700, color: '#e2e8f0', cursor: 'pointer' }}>
+									<input type="checkbox" checked={showRegSubStrip} onChange={(e) => setShowRegSubStrip(e.target.checked)} />
+									<span>Hiện Dải 6 Skin Con (Tầng 2)</span>
+								</label>
+							</>
+						)}
+					</div>
 
-							<div className="skin-studio-box">
-								<div className="skin-studio-box-title">4. SỐ TƯỚNG / SỐ SKIN BỐ CỤC</div>
-								<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', fontSize: '0.76rem', fontWeight: 700, color: '#e2e8f0' }}>
-									<label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px' }}>
-										<span>Tướng:</span>
-										<input
-											type="number"
-											min={0}
-											value={heroCount}
-											onChange={(e) => setHeroCount(Number(e.target.value))}
-											className="skin-studio-input"
-											style={{ width: '70px', padding: '4px 6px' }}
-										/>
-									</label>
-									<label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px' }}>
-										<span>Skin:</span>
-										<input
-											type="number"
-											min={0}
-											value={skinCount}
-											onChange={(e) => setSkinCount(Number(e.target.value))}
-											className="skin-studio-input"
-											style={{ width: '70px', padding: '4px 6px' }}
-										/>
-									</label>
-									<label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px' }}>
-										<span>Cột:</span>
-										<input
-											type="number"
-											min={1}
-											max={24}
-											value={columns}
-											onChange={(e) => setColumns(Math.min(24, Math.max(1, Number(e.target.value) || 1)))}
-											className="skin-studio-input"
-											style={{ width: '70px', padding: '4px 6px' }}
-										/>
-									</label>
-									<label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px' }}>
-										<span>Hàng:</span>
-										<input
-											type="number"
-											min={1}
-											max={20}
-											value={rows}
-											onChange={(e) => setRows(Math.min(20, Math.max(1, Number(e.target.value) || 1)))}
-											className="skin-studio-input"
-											style={{ width: '70px', padding: '4px 6px' }}
-										/>
-									</label>
-								</div>
-								<button
-									type="button"
-									onClick={() => {
-										setRenderTick((t) => t + 1);
-										setStatusText('Đã cập nhật & vẽ lại bố cục Banner');
-										toast.success('Đã cập nhật bố cục Banner');
-									}}
-									className="skin-studio-btn skin-studio-btn--blue"
-								>
-									🔄 Cập Nhật Vẽ Lại Banner
-								</button>
-							</div>
-						</>
-					)}
-
-					{/* Step 5: Borders & Background */}
+					{/* Step 3: Layout & Borders */}
 					<div className="skin-studio-box">
-						<div className="skin-studio-box-title">
-							{accMode === 'ACC REG' ? '4. TÙY CHỈNH VIỀN TỔNG & VIỀN HÀNG' : '5. TÙY CHỈNH VIỀN TỔNG / VIỀN HÀNG'}
-						</div>
-						<div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.76rem', fontWeight: 700, color: '#e2e8f0' }}>
+						<div className="skin-studio-box-title">3. BỐ CỤC LƯỚI &amp; VIỀN BANNER</div>
+						{accMode === 'ACC LOG' && (
+							<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', fontSize: '0.75rem', fontWeight: 700, color: '#e2e8f0' }}>
+								<label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px' }}>
+									<span>Số cột:</span>
+									<input
+										type="number"
+										min={4}
+										max={24}
+										value={columns}
+										onChange={(e) => setColumns(Math.min(24, Math.max(4, Number(e.target.value) || 18)))}
+										className="skin-studio-input"
+										style={{ width: '68px', padding: '4px 6px' }}
+									/>
+								</label>
+								<label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px' }}>
+									<span>Số hàng:</span>
+									<input
+										type="number"
+										min={1}
+										max={20}
+										value={rows}
+										onChange={(e) => setRows(Math.min(20, Math.max(1, Number(e.target.value) || 6)))}
+										className="skin-studio-input"
+										style={{ width: '68px', padding: '4px 6px' }}
+									/>
+								</label>
+							</div>
+						)}
+
+						<div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.75rem', fontWeight: 700, color: '#e2e8f0' }}>
 							<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
 								<span>Viền Tổng:</span>
 								<div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -1233,20 +972,20 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 										value={outerBorderWidth}
 										onChange={(e) => setOuterBorderWidth(Number(e.target.value))}
 										className="skin-studio-input"
-										style={{ width: '58px', padding: '4px 6px' }}
+										style={{ width: '56px', padding: '4px 6px' }}
 									/>
 									<span>px</span>
 									<input
 										type="color"
 										value={outerBorderColor}
 										onChange={(e) => setOuterBorderColor(e.target.value)}
-										style={{ width: '32px', height: '26px', border: 'none', cursor: 'pointer', background: 'transparent' }}
+										style={{ width: '30px', height: '24px', border: 'none', cursor: 'pointer', background: 'transparent' }}
 									/>
 								</div>
 							</div>
 
 							<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-								<span>Viền Hàng:</span>
+								<span>Viền Ô Skin:</span>
 								<div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
 									<input
 										type="number"
@@ -1255,14 +994,14 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 										value={rowBorderWidth}
 										onChange={(e) => setRowBorderWidth(Number(e.target.value))}
 										className="skin-studio-input"
-										style={{ width: '58px', padding: '4px 6px' }}
+										style={{ width: '56px', padding: '4px 6px' }}
 									/>
 									<span>px</span>
 									<input
 										type="color"
 										value={rowBorderColor}
 										onChange={(e) => setRowBorderColor(e.target.value)}
-										style={{ width: '32px', height: '26px', border: 'none', cursor: 'pointer', background: 'transparent' }}
+										style={{ width: '30px', height: '24px', border: 'none', cursor: 'pointer', background: 'transparent' }}
 									/>
 								</div>
 							</div>
@@ -1273,25 +1012,31 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 									type="color"
 									value={bgColor}
 									onChange={(e) => setBgColor(e.target.value)}
-									style={{ width: '48px', height: '26px', border: 'none', cursor: 'pointer', background: 'transparent' }}
+									style={{ width: '48px', height: '24px', border: 'none', cursor: 'pointer', background: 'transparent' }}
 								/>
 							</div>
+
+							<input
+								type="text"
+								placeholder="Chữ đóng dấu (Watermark - tùy chọn)..."
+								value={watermarkText}
+								onChange={(e) => setWatermarkText(e.target.value)}
+								className="skin-studio-input"
+							/>
 						</div>
 					</div>
 
-					{/* Step 6: Export & Save */}
+					{/* Step 4: Instant PNG Export */}
 					<div className="skin-studio-box">
-						<div className="skin-studio-box-title">
-							{accMode === 'ACC REG' ? '5. XUẤT BANNER & THANH TOÁN' : '6. XUẤT BANNER & THANH TOÁN'}
-						</div>
+						<div className="skin-studio-box-title">4. XUẤT ẢNH BANNER HOÀN CHỈNH</div>
 						<button
 							type="button"
 							disabled={exporting}
-							onClick={() => void handleExportAndSave()}
+							onClick={() => void handleExportPng()}
 							className="skin-studio-btn skin-studio-btn--green"
-							style={{ padding: '11px 14px', fontSize: '0.84rem' }}
+							style={{ padding: '12px 14px', fontSize: '0.86rem' }}
 						>
-							{exporting ? '⏳ Đang xuất ảnh PNG...' : `💳 THANH TOÁN & LƯU ( ${skins.length} MỤC )`}
+							{exporting ? '⏳ Đang render ảnh PNG...' : `📥 XUẤT & TẢI ẢNH PNG (${skins.length} SKIN)`}
 						</button>
 					</div>
 				</div>
@@ -1305,14 +1050,14 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 								onClick={() => setActiveTab('preview')}
 								className={`skin-studio-tab ${activeTab === 'preview' ? 'active' : ''}`}
 							>
-								🖼️ Xem Trước
+								🖼️ Xem Trước Ghép Ảnh
 							</button>
 							<button
 								type="button"
 								onClick={() => setActiveTab('list')}
 								className={`skin-studio-tab ${activeTab === 'list' ? 'active' : ''}`}
 							>
-								📋 Danh Sách ( {skins.length} )
+								📋 Danh Sách &amp; Thứ Tự ( {skins.length} )
 							</button>
 						</div>
 
@@ -1335,48 +1080,49 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 					</div>
 
 					<div className="skin-studio-tip">
-						<span>⚡ Kéo thả skin để đổi vị trí trực tiếp | Chạm vào skin để căn khuôn mặt / sửa bậc</span>
+						<span>⚡ Kéo thả trực tiếp các ô Skin để đổi vị trí | Bấm vào từng Skin để cắt/zoom căn khuôn mặt &amp; đổi bậc</span>
 						<span style={{ color: '#64748b' }}>
-							{accMode === 'ACC REG' ? 'Chế độ ACC REG (1032×492px)' : `Bố cục: ${columns} cột × ${rows} hàng`}
+							{accMode === 'ACC REG' ? 'ACC REG (1032×492px)' : `Lưới chuẩn ${columns} cột × ${rows} hàng`}
 						</span>
 					</div>
 
 					{activeTab === 'preview' ? (
 						<div
-							key={renderTick}
 							className="skin-studio-canvas-area"
 							style={{ overflowX: zoomMode === 'scroll' ? 'auto' : 'hidden' }}
 						>
-							{apiBannerUrl ? (
-								<div style={{ textAlign: 'center' }}>
-									<img
-										src={apiBannerUrl}
-										alt="Banner kết quả từ API"
-										style={{
-											maxWidth: '100%',
-											borderRadius: '10px',
-											border: `${outerBorderWidth}px solid ${outerBorderColor}`,
-											filter: `brightness(${brightness}%)`,
-										}}
-									/>
-								</div>
-							) : skins.length === 0 && !profileImgUrl && !winrateImgUrl ? (
+							{skins.length === 0 && !avatarUrl && !customStatsBgUrl ? (
 								<div style={{ textAlign: 'center', padding: '72px 20px', color: '#64748b' }}>
-									<div style={{ fontSize: '2rem', marginBottom: '8px' }}>⚡</div>
-									<div style={{ fontWeight: 800, fontSize: '1rem', color: '#0f172a', marginBottom: '4px' }}>
-										Chưa có ảnh banner
+									<div style={{ fontSize: '2.2rem', marginBottom: '8px' }}>🖼️</div>
+									<div style={{ fontWeight: 800, fontSize: '1.02rem', color: '#0f172a', marginBottom: '6px' }}>
+										Chưa có hình ảnh Skin để ghép
 									</div>
-									<div style={{ fontSize: '0.84rem' }}>
-										Vui lòng nhập tài khoản (hoặc text check / ảnh skin) ở cột bên trái để bắt đầu ghép ảnh
+									<div style={{ fontSize: '0.86rem', maxWidth: '460px', margin: '0 auto 14px' }}>
+										Bấm &ldquo;Chọn Nhiều Ảnh Skin Từ Máy&rdquo; ở cột bên trái để tự động xếp lưới chuẩn Liên Quân 18 cột, kéo thả đổi vị trí và chỉnh sửa từng ô.
 									</div>
+									<button
+										type="button"
+										onClick={() => skinFilesInputRef.current?.click()}
+										style={{
+											padding: '10px 20px',
+											borderRadius: '10px',
+											border: 'none',
+											background: 'var(--gradient-primary)',
+											color: '#fff',
+											fontWeight: 800,
+											cursor: 'pointer',
+										}}
+									>
+										+ Chọn Nhiều Ảnh Skin Ngay
+									</button>
 								</div>
 							) : accMode === 'ACC REG' ? (
-								/* ACC REG 2-tier Featured Splash Preview */
+								/* ACC REG Preview */
 								<div
 									style={{
 										position: 'relative',
 										aspectRatio: '1032 / 492',
-										minWidth: zoomMode === 'scroll' ? '920px' : '100%',
+										minWidth: zoomMode === 'scroll' ? '960px' : '100%',
 										background: bgColor,
 										border: `${outerBorderWidth}px solid ${outerBorderColor}`,
 										borderRadius: '8px',
@@ -1385,7 +1131,6 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 										boxSizing: 'border-box',
 									}}
 								>
-									{/* Featured splash right side */}
 									{regMainSkin?.image_url && (
 										<img
 											src={regMainSkin.image_url}
@@ -1396,30 +1141,29 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 												width: '100%',
 												height: '100%',
 												objectFit: 'cover',
-												objectPosition: '65% 25%',
+												objectPosition: `${regMainSkin.crop_x}% ${regMainSkin.crop_y}%`,
+												transform: `scale(${regMainSkin.zoom / 100})`,
 											}}
 										/>
 									)}
-									{/* Dark gradient fade on left */}
 									<div
 										style={{
 											position: 'absolute',
 											inset: 0,
-											background: `linear-gradient(90deg, ${bgColor} 22%, rgba(15,23,42,0.45) 55%, transparent 100%)`,
+											background: `linear-gradient(90deg, ${bgColor} 22%, rgba(10,21,41,0.45) 55%, transparent 100%)`,
 										}}
 									/>
 
-									{/* Vertical Profile Image on left */}
-									{profileImgUrl && (
+									{avatarUrl && (
 										<img
-											src={profileImgUrl}
+											src={avatarUrl}
 											alt="Profile"
 											style={{
 												position: 'relative',
 												zIndex: 2,
 												margin: '14px',
-												width: showLargeProfile ? '21%' : '14%',
-												height: showLargeProfile ? '74%' : '45%',
+												width: '21%',
+												height: '74%',
 												objectFit: 'cover',
 												borderRadius: '8px',
 												border: `2px solid ${outerBorderColor}`,
@@ -1427,50 +1171,17 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 										/>
 									)}
 
-									{/* 2 Golden Stat Boxes bottom-left */}
 									{showRegStatBoxes && (
-										<div
-											style={{
-												position: 'absolute',
-												left: '14px',
-												bottom: '14px',
-												zIndex: 3,
-												display: 'flex',
-												gap: '8px',
-											}}
-										>
-											<div
-												style={{
-													padding: '7px 14px',
-													background: 'rgba(15,23,42,0.92)',
-													border: '2px solid #fbbf24',
-													borderRadius: '6px',
-													color: '#fde047',
-													fontWeight: 900,
-													fontStyle: 'italic',
-													fontSize: '0.95rem',
-												}}
-											>
+										<div style={{ position: 'absolute', left: '14px', bottom: '14px', zIndex: 3, display: 'flex', gap: '8px' }}>
+											<div style={{ padding: '7px 14px', background: 'rgba(15,23,42,0.92)', border: '2px solid #fbbf24', borderRadius: '6px', color: '#fde047', fontWeight: 900, fontStyle: 'italic', fontSize: '0.95rem' }}>
 												Tướng: {heroCount}
 											</div>
-											<div
-												style={{
-													padding: '7px 14px',
-													background: 'rgba(15,23,42,0.92)',
-													border: '2px solid #fbbf24',
-													borderRadius: '6px',
-													color: '#fde047',
-													fontWeight: 900,
-													fontStyle: 'italic',
-													fontSize: '0.95rem',
-												}}
-											>
+											<div style={{ padding: '7px 14px', background: 'rgba(15,23,42,0.92)', border: '2px solid #fbbf24', borderRadius: '6px', color: '#fde047', fontWeight: 900, fontStyle: 'italic', fontSize: '0.95rem' }}>
 												Skin: {skinCount}
 											</div>
 										</div>
 									)}
 
-									{/* Sub-skin Strip (Tầng 2) bottom-right */}
 									{showRegSubStrip && regSubStrip.length > 0 && (
 										<div
 											style={{
@@ -1479,12 +1190,12 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 												bottom: '14px',
 												zIndex: 3,
 												display: 'grid',
-												gridTemplateColumns: `repeat(${regSubStrip.length}, minmax(60px, 92px))`,
+												gridTemplateColumns: `repeat(${regSubStrip.length}, minmax(60px, 94px))`,
 												gap: '6px',
 											}}
 										>
 											{regSubStrip.map((sk, idx) => {
-												const g = GRADE_COLORS[sk.grade] ?? { bg: '#2563eb', text: '#ffffff' };
+												const tier = TIER_STYLES[sk.grade] ?? TIER_STYLES['BẬC S+'];
 												return (
 													<div
 														key={sk.id}
@@ -1511,7 +1222,8 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 																	width: '100%',
 																	height: '100%',
 																	objectFit: 'cover',
-																	objectPosition: `${sk.crop_x ?? 50}% ${sk.crop_y ?? 25}%`,
+																	objectPosition: `${sk.crop_x}% ${sk.crop_y}%`,
+																	transform: `scale(${sk.zoom / 100})`,
 																}}
 															/>
 														)}
@@ -1519,13 +1231,16 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 															style={{
 																position: 'absolute',
 																top: '3px',
-																left: '3px',
-																padding: '1px 4px',
+																left: '50%',
+																transform: 'translateX(-50%)',
+																padding: '1px 6px',
 																borderRadius: '3px',
-																background: g.bg,
-																color: g.text,
-																fontSize: '0.55rem',
+																background: tier.bg,
+																color: tier.text,
+																border: `1px solid ${tier.border}`,
+																fontSize: '0.52rem',
 																fontWeight: 900,
+																whiteSpace: 'nowrap',
 															}}
 														>
 															{sk.grade}
@@ -1535,10 +1250,11 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 																position: 'absolute',
 																inset: 'auto 0 0 0',
 																padding: '3px 4px',
-																background: 'rgba(0,0,0,0.8)',
+																background: 'rgba(0,0,0,0.85)',
 																color: '#fff',
 																fontSize: '0.58rem',
 																fontWeight: 700,
+																textAlign: 'center',
 																overflow: 'hidden',
 																textOverflow: 'ellipsis',
 																whiteSpace: 'nowrap',
@@ -1553,126 +1269,131 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 									)}
 								</div>
 							) : (
-								/* ACC LOG Full Grid Preview */
+								/* Authentic 18-col Liên Quân Collage Grid */
 								<div
 									style={{
 										background: bgColor,
 										border: `${outerBorderWidth}px solid ${outerBorderColor}`,
-										borderRadius: '10px',
-										padding: '10px',
+										borderRadius: '8px',
+										padding: '6px',
 										filter: `brightness(${brightness}%)`,
-										minWidth: zoomMode === 'scroll' ? `${Math.max(960, columns * 86)}px` : '100%',
+										minWidth: zoomMode === 'scroll' ? `${Math.max(1180, columns * 74)}px` : '100%',
 										boxSizing: 'border-box',
 									}}
 								>
-									{/* Header info inside banner */}
-									<div
-										style={{
-											display: 'flex',
-											justifyContent: 'space-between',
-											alignItems: 'center',
-											gap: '12px',
-											flexWrap: 'wrap',
-											background: 'rgba(255,255,255,0.06)',
-											borderRadius: '8px',
-											padding: '10px',
-											marginBottom: '10px',
-										}}
-									>
-										<div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-											{profileImgUrl && (
-												<img
-													src={profileImgUrl}
-													alt="Profile"
-													style={{
-														width: showLargeProfile ? '84px' : '54px',
-														height: showLargeProfile ? '84px' : '54px',
-														objectFit: 'cover',
-														borderRadius: '8px',
-														border: `2px solid ${outerBorderColor}`,
-													}}
-												/>
-											)}
-											<div>
-												<div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-													<span
-														style={{
-															padding: '3px 10px',
-															borderRadius: '6px',
-															background: '#2563eb',
-															color: '#fff',
-															fontWeight: 900,
-															fontSize: '0.76rem',
-														}}
-													>
-														ACC LOG
-													</span>
-													<span style={{ color: '#f8fafc', fontWeight: 900, fontSize: '0.94rem' }}>
-														TƯỚNG: {heroCount} • SKIN: {skinCount}
-													</span>
-													{profileStats.rank && (
-														<span style={{ color: '#38bdf8', fontWeight: 800, fontSize: '0.82rem' }}>
-															Rank: {profileStats.rank}
-														</span>
-													)}
-													{profileStats.winrate && (
-														<span style={{ color: '#34d399', fontWeight: 800, fontSize: '0.82rem' }}>
-															Tỷ lệ thắng: {profileStats.winrate}
-														</span>
-													)}
-												</div>
-												{avatarCaption && (
-													<div style={{ color: '#fbbf24', fontWeight: 800, fontSize: '0.82rem', marginTop: '4px' }}>
-														{avatarCaption}
-													</div>
-												)}
-												{activeBadges.length > 0 && (
-													<div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '6px' }}>
-														{activeBadges.map((b) => (
-															<span
-																key={b}
-																style={{
-																	padding: '2px 8px',
-																	borderRadius: '999px',
-																	background: 'rgba(56, 189, 248, 0.18)',
-																	border: '1px solid rgba(56, 189, 248, 0.45)',
-																	color: '#e0f2fe',
-																	fontSize: '0.72rem',
-																	fontWeight: 700,
-																}}
-															>
-																{b}
-															</span>
-														))}
-													</div>
-												)}
-											</div>
-										</div>
-
-										{winrateImgUrl && (
-											<img
-												src={winrateImgUrl}
-												alt="Tỷ lệ thắng"
-												style={{
-													height: '84px',
-													borderRadius: '8px',
-													border: `1.5px solid ${outerBorderColor}`,
-													objectFit: 'contain',
-												}}
-											/>
-										)}
-									</div>
-
-									{/* Draggable Skins Grid */}
 									<div
 										style={{
 											display: 'grid',
-											gridTemplateColumns: `repeat(${Math.max(1, columns)}, minmax(0, 1fr))`,
-											gap: '4px',
+											gridTemplateColumns: `repeat(${Math.max(4, columns)}, minmax(0, 1fr))`,
+											gap: '3px',
 										}}
 									>
+										{/* Row 1 Col 1: Avatar Card */}
+										{showProfileCard && (
+											<div
+												onClick={() => avatarInputRef.current?.click()}
+												title="Bấm để đổi ảnh Avatar"
+												style={{
+													position: 'relative',
+													aspectRatio: '104 / 148',
+													borderRadius: '4px',
+													overflow: 'hidden',
+													border: `${rowBorderWidth}px solid ${rowBorderColor}`,
+													background: '#1e293b',
+													cursor: 'pointer',
+													gridColumn: '1 / 2',
+													gridRow: '1 / 2',
+												}}
+											>
+												{avatarUrl ? (
+													<img
+														src={avatarUrl}
+														alt="Avatar"
+														style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+													/>
+												) : (
+													<div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8', fontSize: '0.62rem', fontWeight: 800, textAlign: 'center', padding: '4px' }}>
+														+ AVATAR
+													</div>
+												)}
+												{levelText && (
+													<span
+														style={{
+															position: 'absolute',
+															right: '2px',
+															bottom: '2px',
+															padding: '1px 4px',
+															borderRadius: '3px',
+															background: 'rgba(15, 23, 42, 0.88)',
+															color: '#fde047',
+															fontSize: '0.56rem',
+															fontWeight: 900,
+														}}
+													>
+														{levelText}
+													</span>
+												)}
+											</div>
+										)}
+
+										{/* Row 2 Cols 1-4: Profile Stats Card */}
+										{showProfileCard && (
+											<div
+												onClick={() => statsBgInputRef.current?.click()}
+												title="Bảng thông số (bấm để tải ảnh thông số riêng hoặc sửa ở cột trái)"
+												style={{
+													gridColumn: '1 / span 4',
+													gridRow: '2 / 3',
+													borderRadius: '4px',
+													overflow: 'hidden',
+													border: `${rowBorderWidth}px solid ${rowBorderColor}`,
+													background: customStatsBgUrl
+														? `url(${customStatsBgUrl}) center/cover no-repeat`
+														: 'linear-gradient(135deg, #0f2547 0%, #1e3a6e 100%)',
+													padding: '6px 8px',
+													display: 'flex',
+													alignItems: 'center',
+													gap: '8px',
+													cursor: 'pointer',
+													color: '#ffffff',
+												}}
+											>
+												{!customStatsBgUrl && (
+													<>
+														<div style={{ background: 'rgba(15,23,42,0.58)', borderRadius: '4px', padding: '4px 8px', display: 'flex', flexDirection: 'column', justifyContent: 'center', minWidth: '58px' }}>
+															<div style={{ fontSize: '0.56rem', color: '#93c5fd', fontWeight: 700 }}>Tướng</div>
+															<div style={{ fontSize: '0.92rem', fontWeight: 900, lineHeight: 1.1 }}>{heroCount}</div>
+															<div style={{ fontSize: '0.56rem', color: '#93c5fd', fontWeight: 700, marginTop: '3px' }}>Skin</div>
+															<div style={{ fontSize: '0.92rem', fontWeight: 900, color: '#fde047', lineHeight: 1.1 }}>{skinCount}</div>
+														</div>
+														<div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '4px' }}>
+															<div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.58rem', gap: '4px', flexWrap: 'wrap' }}>
+																<span><span style={{ color: '#93c5fd' }}>Hiện tại:</span> <strong>{currentRank}</strong></span>
+																<span><span style={{ color: '#93c5fd' }}>Lịch sử:</span> <strong style={{ color: '#fde047' }}>{peakRank}</strong></span>
+															</div>
+															<div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '4px', textAlign: 'center' }}>
+																<div>
+																	<div style={{ fontSize: '0.78rem', fontWeight: 900 }}>{matchesCount}</div>
+																	<div style={{ fontSize: '0.52rem', color: '#93c5fd' }}>Trận</div>
+																</div>
+																<div>
+																	<div style={{ fontSize: '0.78rem', fontWeight: 900, color: '#34d399' }}>{winrateText}</div>
+																	<div style={{ fontSize: '0.52rem', color: '#93c5fd' }}>Tỷ lệ thắng</div>
+																</div>
+																<div>
+																	<div style={{ fontSize: '0.78rem', fontWeight: 900 }}>{reputationText}</div>
+																	<div style={{ fontSize: '0.52rem', color: '#93c5fd' }}>Uy tín</div>
+																</div>
+															</div>
+														</div>
+													</>
+												)}
+											</div>
+										)}
+
+										{/* All Skins */}
 										{skins.map((sk, idx) => {
-											const g = GRADE_COLORS[sk.grade] ?? { bg: '#2563eb', text: '#ffffff' };
+											const tier = TIER_STYLES[sk.grade] ?? TIER_STYLES['BẬC S+'];
 											return (
 												<div
 													key={sk.id}
@@ -1681,14 +1402,14 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 													onDragOver={(e) => e.preventDefault()}
 													onDrop={() => handleDropOnSkin(idx)}
 													onClick={() => setEditingSkin(sk)}
-													title="Kéo để đổi vị trí • Bấm để chỉnh sửa"
+													title="Kéo thả để đổi vị trí • Bấm để cắt/zoom/sửa bậc"
 													style={{
 														position: 'relative',
-														aspectRatio: '3 / 4',
+														aspectRatio: '104 / 148',
 														borderRadius: '4px',
 														overflow: 'hidden',
 														border: `${rowBorderWidth}px solid ${rowBorderColor}`,
-														background: 'linear-gradient(180deg, #334155 0%, #0f172a 100%)',
+														background: 'linear-gradient(180deg, #1e3a5f 0%, #0f172a 100%)',
 														cursor: 'grab',
 													}}
 												>
@@ -1700,7 +1421,8 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 																width: '100%',
 																height: '100%',
 																objectFit: 'cover',
-																objectPosition: `${sk.crop_x ?? 50}% ${sk.crop_y ?? 25}%`,
+																objectPosition: `${sk.crop_x}% ${sk.crop_y}%`,
+																transform: `scale(${sk.zoom / 100})`,
 																display: 'block',
 															}}
 														/>
@@ -1708,14 +1430,20 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 													<span
 														style={{
 															position: 'absolute',
-															top: '3px',
-															left: '3px',
-															padding: '1px 4px',
+															top: '2px',
+															left: '50%',
+															transform: 'translateX(-50%)',
+															padding: '1px 5px',
 															borderRadius: '3px',
-															background: g.bg,
-															color: g.text,
-															fontSize: '0.56rem',
+															background: tier.bg,
+															color: tier.text,
+															border: `1px solid ${tier.border}`,
+															fontSize: '0.48rem',
 															fontWeight: 900,
+															whiteSpace: 'nowrap',
+															maxWidth: '90%',
+															overflow: 'hidden',
+															textOverflow: 'ellipsis',
 														}}
 													>
 														{sk.grade}
@@ -1724,16 +1452,19 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 														style={{
 															position: 'absolute',
 															inset: 'auto 0 0 0',
-															padding: '3px 4px',
-															background: 'linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.9) 40%)',
+															padding: '3px 3px',
+															background: 'linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.92) 45%)',
 															color: '#ffffff',
-															fontSize: '0.56rem',
+															fontSize: '0.5rem',
 															lineHeight: 1.15,
+															textAlign: 'center',
 														}}
 													>
-														<div style={{ color: '#fbbf24', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-															{sk.hero_name}
-														</div>
+														{sk.hero_name && (
+															<div style={{ color: '#93c5fd', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+																{sk.hero_name}
+															</div>
+														)}
 														<div style={{ fontWeight: 800, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
 															{sk.skin_name}
 														</div>
@@ -1753,55 +1484,70 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 								</div>
 							) : (
 								<div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-									{skins.map((sk, idx) => (
-										<div
-											key={sk.id}
-											style={{
-												display: 'flex',
-												alignItems: 'center',
-												justifyContent: 'space-between',
-												flexWrap: 'wrap',
-												gap: '8px',
-												padding: '8px 12px',
-												borderRadius: '10px',
-												border: '1px solid var(--border)',
-												background: '#ffffff',
-											}}
-										>
-											<div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-												<strong>#{idx + 1}</strong>
-												<span
-													style={{
-														padding: '2px 6px',
-														borderRadius: '5px',
-														background: GRADE_COLORS[sk.grade]?.bg ?? '#2563eb',
-														color: GRADE_COLORS[sk.grade]?.text ?? '#fff',
-														fontSize: '0.72rem',
-														fontWeight: 800,
-													}}
-												>
-													{sk.grade}
-												</span>
-												<div style={{ minWidth: 0 }}>
-													<div style={{ fontWeight: 800, fontSize: '0.86rem' }}>{sk.skin_name}</div>
-													<div style={{ fontSize: '0.74rem', color: '#64748b' }}>{sk.hero_name}</div>
+									{skins.map((sk, idx) => {
+										const tier = TIER_STYLES[sk.grade] ?? TIER_STYLES['BẬC S+'];
+										return (
+											<div
+												key={sk.id}
+												draggable
+												onDragStart={() => setDragIdx(idx)}
+												onDragOver={(e) => e.preventDefault()}
+												onDrop={() => handleDropOnSkin(idx)}
+												style={{
+													display: 'flex',
+													alignItems: 'center',
+													justifyContent: 'space-between',
+													flexWrap: 'wrap',
+													gap: '8px',
+													padding: '8px 12px',
+													borderRadius: '10px',
+													border: '1px solid var(--border)',
+													background: '#ffffff',
+													cursor: 'grab',
+												}}
+											>
+												<div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+													<strong>#{idx + 1}</strong>
+													{sk.image_url && (
+														<img
+															src={sk.image_url}
+															alt={sk.skin_name}
+															style={{ width: '36px', height: '48px', objectFit: 'cover', borderRadius: '5px', border: '1px solid var(--border)' }}
+														/>
+													)}
+													<span
+														style={{
+															padding: '2px 7px',
+															borderRadius: '5px',
+															background: tier.bg,
+															color: tier.text,
+															fontSize: '0.72rem',
+															fontWeight: 800,
+														}}
+													>
+														{sk.grade}
+													</span>
+													<div style={{ minWidth: 0 }}>
+														<div style={{ fontWeight: 800, fontSize: '0.86rem' }}>{sk.skin_name}</div>
+														<div style={{ fontSize: '0.74rem', color: '#64748b' }}>{sk.hero_name || 'Liên Quân'}</div>
+													</div>
+												</div>
+												<div style={{ display: 'flex', gap: '6px' }}>
+													<button type="button" onClick={() => moveSkin(idx, -1)} className="skin-studio-mini-btn">↑</button>
+													<button type="button" onClick={() => moveSkin(idx, 1)} className="skin-studio-mini-btn">↓</button>
+													<button type="button" onClick={() => setEditingSkin(sk)} className="skin-studio-mini-btn">Cắt / Sửa</button>
+													<button
+														type="button"
+														onClick={() => setSkins((prev) => prev.filter((x) => x.id !== sk.id))}
+														className="skin-studio-mini-btn"
+														style={{ color: '#b91c1c', borderColor: '#fecaca', background: '#fef2f2' }}
+													>
+														Xóa
+													</button>
 												</div>
 											</div>
-											<div style={{ display: 'flex', gap: '6px' }}>
-												<button type="button" onClick={() => moveSkin(idx, -1)} className="skin-studio-mini-btn">↑</button>
-												<button type="button" onClick={() => moveSkin(idx, 1)} className="skin-studio-mini-btn">↓</button>
-												<button type="button" onClick={() => setEditingSkin(sk)} className="skin-studio-mini-btn">Sửa</button>
-												<button
-													type="button"
-													onClick={() => setSkins((prev) => prev.filter((x) => x.id !== sk.id))}
-													className="skin-studio-mini-btn"
-													style={{ color: '#b91c1c', borderColor: '#fecaca', background: '#fef2f2' }}
-												>
-													Xóa
-												</button>
-											</div>
-										</div>
-									))}
+										);
+									})}
 								</div>
 							)}
 						</div>
@@ -1809,14 +1555,66 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 				</div>
 			</div>
 
-			{/* Modal chỉnh sửa Skin & căn khuôn mặt */}
+			{/* Modal chỉnh sửa Skin: Cắt ngang/dọc, Zoom, Đổi ảnh, Đổi bậc */}
 			{editingSkin && (
 				<div className="admin-modal-overlay">
-					<div className="admin-modal-card" style={{ maxWidth: '420px' }}>
-						<h3 style={{ margin: '0 0 12px', fontSize: '1.05rem', fontWeight: 800 }}>
-							Chỉnh sửa Skin
+					<div className="admin-modal-card" style={{ maxWidth: '460px' }}>
+						<h3 style={{ margin: '0 0 12px', fontSize: '1.08rem', fontWeight: 800 }}>
+							Chỉnh sửa &amp; Căn Khung Skin
 						</h3>
 						<div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+							{editingSkin.image_url && (
+								<div style={{ display: 'flex', justifyContent: 'center' }}>
+									<div
+										style={{
+											width: '126px',
+											height: '180px',
+											borderRadius: '8px',
+											overflow: 'hidden',
+											border: `2px solid ${rowBorderColor}`,
+											position: 'relative',
+											background: '#0f172a',
+										}}
+									>
+										<img
+											src={editingSkin.image_url}
+											alt={editingSkin.skin_name}
+											style={{
+												width: '100%',
+												height: '100%',
+												objectFit: 'cover',
+												objectPosition: `${editingSkin.crop_x}% ${editingSkin.crop_y}%`,
+												transform: `scale(${editingSkin.zoom / 100})`,
+											}}
+										/>
+									</div>
+								</div>
+							)}
+
+							<div style={{ display: 'flex', gap: '8px' }}>
+								<button
+									type="button"
+									onClick={() => replaceSkinImgRef.current?.click()}
+									style={{ flex: 1, padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--primary)', background: '#eff6ff', color: 'var(--primary-dark)', fontWeight: 700, cursor: 'pointer' }}
+								>
+									🖼️ Đổi ảnh khác...
+								</button>
+								<input
+									ref={replaceSkinImgRef}
+									type="file"
+									accept="image/*"
+									onChange={async (e) => {
+										const f = e.target.files?.[0];
+										if (f) {
+											const url = await readFileAsDataUrl(f);
+											setEditingSkin({ ...editingSkin, image_url: url });
+										}
+										e.target.value = '';
+									}}
+									style={{ display: 'none' }}
+								/>
+							</div>
+
 							<div>
 								<label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '4px' }}>Tên Skin</label>
 								<input
@@ -1846,29 +1644,49 @@ export function SkinMergerStudio({ apiPrice, onOrderCreated }: SkinMergerStudioP
 										className="skin-studio-input"
 										style={{ background: '#fff', color: '#0f172a', borderColor: '#cbd5e1' }}
 									>
-										<option value="SSS">SSS</option>
-										<option value="SS">SS</option>
-										<option value="S+">S+</option>
-										<option value="S">S</option>
-										<option value="EVO">EVO</option>
-										<option value="HH">HH</option>
-										<option value="A">A</option>
+										{TIER_OPTIONS.map((t) => (
+											<option key={t} value={t}>{t}</option>
+										))}
 									</select>
 								</div>
 							</div>
-							<div>
-								<label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '4px' }}>
-									Căn khuôn mặt dọc ({editingSkin.crop_y ?? 25}%)
-								</label>
-								<input
-									type="range"
-									min={0}
-									max={100}
-									value={editingSkin.crop_y ?? 25}
-									onChange={(e) => setEditingSkin({ ...editingSkin, crop_y: Number(e.target.value) })}
-									style={{ width: '100%', accentColor: 'var(--primary)' }}
-								/>
+
+							<div className="admin-grid-3">
+								<div>
+									<label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700 }}>Ngang ({editingSkin.crop_x}%)</label>
+									<input
+										type="range"
+										min={0}
+										max={100}
+										value={editingSkin.crop_x}
+										onChange={(e) => setEditingSkin({ ...editingSkin, crop_x: Number(e.target.value) })}
+										style={{ width: '100%', accentColor: 'var(--primary)' }}
+									/>
+								</div>
+								<div>
+									<label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700 }}>Dọc ({editingSkin.crop_y}%)</label>
+									<input
+										type="range"
+										min={0}
+										max={100}
+										value={editingSkin.crop_y}
+										onChange={(e) => setEditingSkin({ ...editingSkin, crop_y: Number(e.target.value) })}
+										style={{ width: '100%', accentColor: 'var(--primary)' }}
+									/>
+								</div>
+								<div>
+									<label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700 }}>Zoom ({editingSkin.zoom}%)</label>
+									<input
+										type="range"
+										min={100}
+										max={220}
+										value={editingSkin.zoom}
+										onChange={(e) => setEditingSkin({ ...editingSkin, zoom: Number(e.target.value) })}
+										style={{ width: '100%', accentColor: 'var(--primary)' }}
+									/>
+								</div>
 							</div>
+
 							<div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', marginTop: '8px' }}>
 								<button
 									type="button"
