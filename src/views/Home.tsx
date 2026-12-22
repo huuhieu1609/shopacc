@@ -17,7 +17,6 @@ import {
 	getProductThumb,
 } from '../components/shop/ProductAccountCard';
 import { GamingViewAllButton } from '../components/shop/GamingViewAllButton';
-import { CLIENT_FALLBACK_TOOLS, fetchToolsList, type ToolDefinition } from '../services/toolService';
 
 const FALLBACK_GAME_IMG =
 	'https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=600&q=80';
@@ -55,14 +54,10 @@ export default function Home(): JSX.Element {
 	const [activities, setActivities] = useState(() =>
 		initialCache?.realtime_activities?.length ? initialCache.realtime_activities : FALLBACK_ACTIVITIES,
 	);
-	const [tools, setTools] = useState<ToolDefinition[]>(CLIENT_FALLBACK_TOOLS);
 	const [loading, setLoading] = useState(() => !initialCache);
 
 	useEffect(() => {
 		let mounted = true;
-		fetchToolsList().then((list) => {
-			if (mounted && list.length > 0) setTools(list);
-		});
 		// Chỉ gọi 1 API gộp duy nhất /trang-chu/du-lieu (tự động đồng bộ ngầm sau khi đã hiển thị ngay từ cache)
 		fetchHomeData()
 			.then((bundle) => {
@@ -203,7 +198,7 @@ export default function Home(): JSX.Element {
 													height: '10px',
 													borderRadius: '999px',
 													border: 'none',
-													background: idx === safeIdx ? '#2563eb' : 'rgba(255,255,255,0.75)',
+													background: idx === safeIdx ? '#ff6b35' : 'rgba(255,255,255,0.75)',
 													cursor: 'pointer',
 													transition: 'all 0.2s',
 												}}
@@ -270,8 +265,8 @@ export default function Home(): JSX.Element {
 												justifyContent: 'space-between',
 												padding: '8px 12px',
 												borderRadius: '10px',
-												background: item.rank <= 3 ? '#eff6ff' : '#f8fafc',
-												border: item.rank === 1 ? '1px solid #93c5fd' : '1px solid #e2e8f0',
+												background: item.rank <= 3 ? '#fff8f1' : '#fafafa',
+												border: item.rank === 1 ? '1px solid #ffbe76' : '1px solid #f1ece6',
 											}}
 										>
 											<div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
@@ -286,7 +281,7 @@ export default function Home(): JSX.Element {
 														alignItems: 'center',
 														justifyContent: 'center',
 														flexShrink: 0,
-														background: item.rank === 1 ? 'var(--gradient-primary)' : '#dbeafe',
+														background: item.rank === 1 ? 'var(--gradient-primary)' : '#ffe8d6',
 														color: item.rank === 1 ? '#fff' : 'var(--primary-dark)',
 													}}
 												>
@@ -313,7 +308,7 @@ export default function Home(): JSX.Element {
 								)}
 							</div>
 
-							<div style={{ padding: '12px 16px', borderTop: '1px solid var(--border)', background: '#f8fafc' }}>
+							<div style={{ padding: '12px 16px', borderTop: '1px solid var(--border)', background: '#fffbf5' }}>
 								<Link
 									href="/nap-tien"
 									style={{
@@ -423,8 +418,8 @@ export default function Home(): JSX.Element {
 													height: '18px',
 													marginTop: '2px',
 													borderRadius: '50%',
-													background: '#eff6ff',
-													border: '1px solid #bfdbfe',
+													background: '#fff1e6',
+													border: '1px solid #ffd4b3',
 													color: 'var(--primary-dark)',
 													fontWeight: 900,
 													fontSize: '0.76rem',
@@ -444,107 +439,6 @@ export default function Home(): JSX.Element {
 					</div>
 				</section>
 			)}
-
-			{/* Danh mục Tool Liên Quân ngay dưới Thông báo */}
-			<section className="shop-section shop-section--tight">
-				<div
-					className="page-card"
-					style={{
-						padding: '22px',
-						borderTop: '4px solid var(--primary)',
-						background: 'linear-gradient(135deg, #ffffff 0%, #f0f6ff 55%, #ecfeff 100%)',
-						boxShadow: '0 10px 28px rgba(37, 99, 235, 0.08)',
-					}}
-				>
-					<div
-						style={{
-							display: 'flex',
-							alignItems: 'center',
-							justifyContent: 'space-between',
-							flexWrap: 'wrap',
-							gap: '12px',
-							marginBottom: '18px',
-						}}
-					>
-						<div>
-							<div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-								<span
-									style={{
-										padding: '3px 10px',
-										borderRadius: '999px',
-										background: 'var(--gradient-primary)',
-										color: '#ffffff',
-										fontSize: '0.72rem',
-										fontWeight: 800,
-										letterSpacing: '0.4px',
-									}}
-								>
-									TỰ ĐỘNG 24/7
-								</span>
-								<span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--primary-dark)' }}>
-									10 Công Cụ Liên Quân
-								</span>
-							</div>
-							<h2
-								style={{
-									margin: 0,
-									fontSize: '1.22rem',
-									fontWeight: 900,
-									color: '#0f172a',
-									textTransform: 'uppercase',
-									letterSpacing: '0.3px',
-								}}
-							>
-								DANH MỤC TOOL LIÊN QUÂN &amp; GHÉP ẢNH
-							</h2>
-							<div style={{ fontSize: '0.84rem', color: 'var(--text-light)', marginTop: '3px', fontWeight: 600 }}>
-								Ghép ảnh skin chuẩn Liên Quân, check thông tin, check ảnh skin, vẽ bùa, đổi avatar &amp; nạp thẻ siêu tốc
-							</div>
-						</div>
-						<Link
-							href="/tool"
-							style={{
-								padding: '10px 18px',
-								borderRadius: '10px',
-								background: 'var(--gradient-primary)',
-								color: '#ffffff',
-								fontWeight: 800,
-								fontSize: '0.86rem',
-								textDecoration: 'none',
-								boxShadow: '0 6px 16px var(--shadow-lg)',
-								whiteSpace: 'nowrap',
-							}}
-						>
-							Mở Bảng Điều Khiển Tool →
-						</Link>
-					</div>
-
-					<div className="tool-home-grid">
-						{tools.map((tool) => (
-							<Link
-								key={tool.tool_key}
-								href={`/tool/${tool.tool_key}`}
-								className="tool-home-card"
-							>
-								{tool.badge && <span className="tool-home-badge">{tool.badge}</span>}
-								<div>
-									<div className="tool-home-id">#{tool.tool_id} • {tool.server}</div>
-									<h3 className="tool-home-title">{tool.shortName}</h3>
-									<div className="tool-home-desc">{tool.description}</div>
-								</div>
-								<div className="tool-home-footer">
-									<span className="tool-home-price">
-										{tool.api_price > 0
-											? `${tool.api_price.toLocaleString('vi-VN')}đ/${tool.unit_label === 'Skin' ? 'skin' : 'acc'}`
-											: 'Miễn phí'}
-									</span>
-									<span className="tool-home-cta">Dùng ngay</span>
-								</div>
-							</Link>
-						))}
-					</div>
-				</div>
-			</section>
 
 			{/* Danh sách người mua acc realtime theo giờ */}
 			<section className="shop-section shop-section--tight">

@@ -11,7 +11,6 @@ import { useToast } from '../../context/ToastContext';
 const MENU_ITEMS = [
 	{ to: '/', label: 'Trang chủ', end: true },
 	{ to: '/mua-tai-khoan', label: 'Mua tài khoản' },
-	{ to: '/tool', label: 'Tool Liên Quân' },
 	{ to: '/lich-su-don-hang', label: 'Lịch sử mua hàng' },
 	{ to: '/nap-tien', label: 'Nạp tiền' },
 	{ to: '/lich-su-nap-tien', label: 'Lịch sử nạp tiền' },
@@ -83,7 +82,7 @@ export function TopCore(): JSX.Element {
 							href="/admin"
 							className="topcore-nav-link"
 							style={{
-								background: '#eff6ff',
+								background: '#fff4e6',
 								color: 'var(--primary-dark)',
 								border: '1px solid var(--primary)',
 								fontWeight: 800,
@@ -148,7 +147,7 @@ export function TopCore(): JSX.Element {
 														className="topcore-dropdown-item"
 														onClick={() => setDropdownOpen(false)}
 														style={{
-															background: '#eff6ff',
+															background: '#fff4e6',
 															color: 'var(--primary-dark)',
 															fontWeight: 800,
 														}}
