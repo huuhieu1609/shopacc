@@ -207,7 +207,7 @@ export default function Home(): JSX.Element {
 													height: '10px',
 													borderRadius: '999px',
 													border: 'none',
-													background: idx === safeIdx ? '#ff6b35' : 'rgba(255,255,255,0.75)',
+													background: idx === safeIdx ? 'var(--primary)' : 'rgba(255,255,255,0.75)',
 													cursor: 'pointer',
 													transition: 'all 0.2s',
 												}}
@@ -274,8 +274,8 @@ export default function Home(): JSX.Element {
 												justifyContent: 'space-between',
 												padding: '8px 12px',
 												borderRadius: '10px',
-												background: item.rank <= 3 ? '#fff8f1' : '#fafafa',
-												border: item.rank === 1 ? '1px solid #ffbe76' : '1px solid #f1ece6',
+												background: item.rank <= 3 ? '#f0f7ff' : '#f8fafc',
+												border: item.rank === 1 ? '1px solid #93c5fd' : '1px solid #e2e8f0',
 											}}
 										>
 											<div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
@@ -290,7 +290,7 @@ export default function Home(): JSX.Element {
 														alignItems: 'center',
 														justifyContent: 'center',
 														flexShrink: 0,
-														background: item.rank === 1 ? 'var(--gradient-primary)' : '#ffe8d6',
+														background: item.rank === 1 ? 'var(--gradient-primary)' : '#e0e7ff',
 														color: item.rank === 1 ? '#fff' : 'var(--primary-dark)',
 													}}
 												>
@@ -317,7 +317,7 @@ export default function Home(): JSX.Element {
 								)}
 							</div>
 
-							<div style={{ padding: '12px 16px', borderTop: '1px solid var(--border)', background: '#fffbf5' }}>
+							<div style={{ padding: '12px 16px', borderTop: '1px solid var(--border)', background: '#f8faff' }}>
 								<Link
 									href="/nap-tien"
 									style={{
@@ -427,8 +427,8 @@ export default function Home(): JSX.Element {
 													height: '18px',
 													marginTop: '2px',
 													borderRadius: '50%',
-													background: '#fff1e6',
-													border: '1px solid #ffd4b3',
+													background: '#eef2ff',
+													border: '1px solid #c7d2fe',
 													color: 'var(--primary-dark)',
 													fontWeight: 900,
 													fontSize: '0.76rem',

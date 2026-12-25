@@ -11,8 +11,8 @@ interface GamingViewAllButtonProps {
 }
 
 /**
- * Sleek orbital-border pill button with liquid burst hover & kinetic chevron arrow,
- * harmonized with the shop's warm orange-gold palette.
+ * Cyber-Prism chamfered button with expanding corner brackets,
+ * split-curtain hover sweep, and neon scanline shimmer.
  */
 export function GamingViewAllButton({
 	label = 'XEM TẤT CẢ',
@@ -24,19 +24,19 @@ export function GamingViewAllButton({
 		<span
 			className={`tinix-gaming-btn ${size === 'lg' ? 'tinix-gaming-btn--lg' : ''} ${className}`.trim()}
 		>
-			{/* Spinning orbital gradient border ring */}
-			<span className="tinix-orbital-ring" aria-hidden="true" />
-			{/* Soft ambient glow */}
-			<span className="tinix-gaming-aura" aria-hidden="true" />
+			<span className="tinix-prism-corner tinix-prism-corner--tl" aria-hidden="true" />
+			<span className="tinix-prism-corner tinix-prism-corner--tr" aria-hidden="true" />
+			<span className="tinix-prism-corner tinix-prism-corner--bl" aria-hidden="true" />
+			<span className="tinix-prism-corner tinix-prism-corner--br" aria-hidden="true" />
 
-			<span className="tinix-gaming-pill">
-				<span className="tinix-gaming-burst" aria-hidden="true" />
-				<span className="tinix-gaming-shimmer" aria-hidden="true" />
+			<span className="tinix-prism-body">
+				<span className="tinix-prism-curtain tinix-prism-curtain--left" aria-hidden="true" />
+				<span className="tinix-prism-curtain tinix-prism-curtain--right" aria-hidden="true" />
+				<span className="tinix-prism-scan" aria-hidden="true" />
 				<span className="tinix-gaming-label">{label}</span>
 				<span className="tinix-gaming-arrows" aria-hidden="true">
 					<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-						<polyline points="6 17 11 12 6 7" />
-						<polyline points="13 17 18 12 13 7" />
+						<polyline points="9 18 15 12 9 6" />
 					</svg>
 				</span>
 			</span>
