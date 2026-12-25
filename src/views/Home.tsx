@@ -21,10 +21,19 @@ import { GamingViewAllButton } from '../components/shop/GamingViewAllButton';
 const FALLBACK_GAME_IMG =
 	'https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=600&q=80';
 
+const maskCustomerName = (name: string): string => {
+	const clean = (name || '').trim();
+	if (!clean) return '***';
+	if (/\*{2,}$/.test(clean)) return clean;
+	const visible = clean.length <= 4 ? 2 : 3;
+	const starsCount = Math.max(3, clean.length - visible);
+	return `${clean.slice(0, visible)}${'*'.repeat(starsCount)}`;
+};
+
 const FALLBACK_TOP_BUYERS = [
-	{ rank: 1, name: 'daily_khoivu', amount: 5000000 },
-	{ rank: 2, name: 'hoangnam_gamer', amount: 2000000 },
-	{ rank: 3, name: 'quocbao2k2', amount: 500000 },
+	{ rank: 1, name: 'dai*********', amount: 5000000 },
+	{ rank: 2, name: 'hoa***********', amount: 2000000 },
+	{ rank: 3, name: 'quo*******', amount: 500000 },
 ];
 
 const FALLBACK_ACTIVITIES = [
@@ -297,7 +306,7 @@ export default function Home(): JSX.Element {
 														whiteSpace: 'nowrap',
 													}}
 												>
-													{item.name}
+													{maskCustomerName(item.name)}
 												</span>
 											</div>
 											<span style={{ fontWeight: 800, fontSize: '0.88rem', color: 'var(--primary-dark)', flexShrink: 0 }}>

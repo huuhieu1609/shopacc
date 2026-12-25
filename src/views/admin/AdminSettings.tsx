@@ -20,6 +20,12 @@ export default function AdminSettings(): JSX.Element {
 	const [sepayAccountName, setSepayAccountName] = useState('SHOPACC MBBANK');
 	const [sepayApiToken, setSepayApiToken] = useState('');
 	const [sepayMaskedToken, setSepayMaskedToken] = useState('');
+	const [smtpHost, setSmtpHost] = useState('smtp.gmail.com');
+	const [smtpPort, setSmtpPort] = useState('587');
+	const [smtpUser, setSmtpUser] = useState('');
+	const [smtpPass, setSmtpPass] = useState('');
+	const [smtpMaskedPass, setSmtpMaskedPass] = useState('');
+	const [smtpFrom, setSmtpFrom] = useState('');
 	const [saving, setSaving] = useState(false);
 	const [uploadingIdx, setUploadingIdx] = useState<number | null>(null);
 	const [error, setError] = useState('');
@@ -49,6 +55,24 @@ export default function AdminSettings(): JSX.Element {
 					setSepayBankAccount(res.data.bank_account || '0342211914');
 					setSepayAccountName(res.data.account_name || 'SHOPACC MBBANK');
 					setSepayMaskedToken(res.data.masked_token || '');
+				}
+			})
+			.catch(() => {});
+
+		apiRequest<{
+			smtp_host: string;
+			smtp_port: string;
+			smtp_user: string;
+			smtp_from: string;
+			masked_pass: string;
+		}>('/cau-hinh/smtp')
+			.then((res) => {
+				if (res.data) {
+					setSmtpHost(res.data.smtp_host || 'smtp.gmail.com');
+					setSmtpPort(res.data.smtp_port || '587');
+					setSmtpUser(res.data.smtp_user || '');
+					setSmtpFrom(res.data.smtp_from || '');
+					setSmtpMaskedPass(res.data.masked_pass || '');
 				}
 			})
 			.catch(() => {});
@@ -113,7 +137,7 @@ export default function AdminSettings(): JSX.Element {
 		};
 
 		try {
-			const [res, sepayRes] = await Promise.all([
+			const [res, sepayRes, smtpRes] = await Promise.all([
 				apiRequest<SiteConfig>('/cau-hinh/cap-nhat', {
 					method: 'POST',
 					body: JSON.stringify(payload),
@@ -127,6 +151,17 @@ export default function AdminSettings(): JSX.Element {
 						...(sepayApiToken.trim() ? { api_token: sepayApiToken.trim() } : {}),
 					}),
 				}),
+				apiRequest<{ masked_pass: string }>('/cau-hinh/smtp', {
+					method: 'POST',
+					body: JSON.stringify({
+						smtp_host: smtpHost.trim() || 'smtp.gmail.com',
+						smtp_port: smtpPort.trim() || '587',
+						smtp_user: smtpUser.trim(),
+						smtp_from: smtpFrom.trim() || smtpUser.trim(),
+						smtp_secure: smtpPort.trim() === '465',
+						...(smtpPass.trim() ? { smtp_pass: smtpPass.trim() } : {}),
+					}),
+				}),
 			]);
 			if (res.data) {
 				setConfigLocal(res.data);
@@ -135,7 +170,11 @@ export default function AdminSettings(): JSX.Element {
 				setSepayMaskedToken(sepayRes.data.masked_token);
 				setSepayApiToken('');
 			}
-			const msg = 'Đã lưu cấu hình website, Banner và cổng SePay thành công!';
+			if (smtpRes.data?.masked_pass !== undefined) {
+				setSmtpMaskedPass(smtpRes.data.masked_pass);
+				setSmtpPass('');
+			}
+			const msg = 'Đã lưu cấu hình website, Banner, SePay và Email SMTP thành công!';
 			setSuccessMsg(msg);
 			toast.success(msg, 'Lưu cấu hình thành công');
 		} catch (err) {
@@ -490,6 +529,69 @@ export default function AdminSettings(): JSX.Element {
 								value={sepayApiToken}
 								onChange={(e) => setSepayApiToken(e.target.value)}
 								placeholder={sepayMaskedToken ? 'Để trống nếu giữ nguyên token cũ' : 'Nhập SEPAY_API_TOKEN...'}
+								style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1.5px solid var(--border)', boxSizing: 'border-box' }}
+							/>
+						</div>
+					</div>
+				</div>
+
+				{/* Cấu hình Email SMTP (Gửi mã quên mật khẩu) */}
+				<div className="page-card" style={{ borderTop: '4px solid var(--primary)' }}>
+					<h2 className="page-title" style={{ fontSize: '1.15rem', marginBottom: '6px' }}>
+						Cấu hình Email SMTP (Gửi mã khôi phục mật khẩu)
+					</h2>
+					<p style={{ fontSize: '0.84rem', color: 'var(--text-light)', marginTop: 0, marginBottom: '16px' }}>
+						Dùng Gmail App Password hoặc SMTP server để gửi mã xác nhận 6 số khi khách hàng quên mật khẩu.
+					</p>
+					<div className="admin-form-grid-2">
+						<div>
+							<label style={{ display: 'block', fontWeight: 700, fontSize: '0.84rem', marginBottom: '6px' }}>
+								SMTP Host
+							</label>
+							<input
+								type="text"
+								value={smtpHost}
+								onChange={(e) => setSmtpHost(e.target.value)}
+								placeholder="smtp.gmail.com"
+								style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1.5px solid var(--border)', boxSizing: 'border-box' }}
+							/>
+						</div>
+						<div>
+							<label style={{ display: 'block', fontWeight: 700, fontSize: '0.84rem', marginBottom: '6px' }}>
+								SMTP Port (587 TLS hoặc 465 SSL)
+							</label>
+							<input
+								type="text"
+								value={smtpPort}
+								onChange={(e) => setSmtpPort(e.target.value)}
+								placeholder="587"
+								style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1.5px solid var(--border)', boxSizing: 'border-box' }}
+							/>
+						</div>
+						<div>
+							<label style={{ display: 'block', fontWeight: 700, fontSize: '0.84rem', marginBottom: '6px' }}>
+								Email gửi (SMTP User)
+							</label>
+							<input
+								type="email"
+								value={smtpUser}
+								onChange={(e) => setSmtpUser(e.target.value)}
+								placeholder="shopacc@gmail.com"
+								style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1.5px solid var(--border)', boxSizing: 'border-box' }}
+							/>
+						</div>
+						<div>
+							<label style={{ display: 'block', fontWeight: 700, fontSize: '0.84rem', marginBottom: '6px' }}>
+								Mật khẩu ứng dụng (App Password) {smtpMaskedPass ? `(Đã lưu: ${smtpMaskedPass})` : '(Chưa cấu hình)'}
+							</label>
+							<input
+								type="password"
+								name="smtp_app_password_secret"
+								autoComplete="new-password"
+								data-lpignore="true"
+								value={smtpPass}
+								onChange={(e) => setSmtpPass(e.target.value)}
+								placeholder={smtpMaskedPass ? 'Để trống nếu giữ nguyên mật khẩu cũ' : 'Nhập mật khẩu ứng dụng SMTP...'}
 								style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1.5px solid var(--border)', boxSizing: 'border-box' }}
 							/>
 						</div>

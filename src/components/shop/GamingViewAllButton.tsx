@@ -28,6 +28,9 @@ export function GamingViewAllButton({
 		<span
 			className={`tinix-gaming-btn ${size === 'lg' ? 'tinix-gaming-btn--lg' : ''} ${className}`.trim()}
 		>
+			{/* Ambient pulsing energy aura behind plaque */}
+			<span className="tinix-gaming-aura" aria-hidden="true" />
+
 			{/* Top & bottom center filigree */}
 			<span className="tinix-gaming-crest tinix-gaming-crest--top" aria-hidden="true" />
 			<span className="tinix-gaming-crest tinix-gaming-crest--bottom" aria-hidden="true" />
@@ -84,6 +87,7 @@ export function GamingViewAllButton({
 			<span className="tinix-gaming-plaque-frame">
 				<span className="tinix-gaming-plaque">
 					<span className="tinix-gaming-shimmer" aria-hidden="true" />
+					<span className="tinix-gaming-shimmer tinix-gaming-shimmer--delay" aria-hidden="true" />
 					<span className="tinix-gaming-label">{label}</span>
 				</span>
 			</span>

@@ -718,6 +718,11 @@ export async function handleCrudRequest(req: Request, resource: string, action?:
         data.mat_khau = await hashPassword(String(data.mat_khau));
         data.trang_thai = data.trang_thai || 'hoat_dong';
       } else if (resource === 'nap-tien') {
+        const depositAmount = toNumber(data.so_tien);
+        if (!Number.isFinite(depositAmount) || depositAmount < 2000) {
+          return jsonError('Số tiền nạp tối thiểu là 2.000đ. Không thể tạo lệnh nạp dưới 2.000đ hoặc số âm.', 422);
+        }
+        data.so_tien = depositAmount;
         if (!data.ma_giao_dich) {
           data.ma_giao_dich = `NAP${formatCodeTimestamp(new Date())}${Math.floor(10 + Math.random() * 90)}`;
         }

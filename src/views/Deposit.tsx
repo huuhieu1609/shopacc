@@ -48,8 +48,9 @@ export default function Deposit(): JSX.Element {
 			.catch(() => {});
 	}, []);
 
-	const numericAmount = Number(amountInput) || 0;
-	const isAmountValid = numericAmount >= sepay.min_amount;
+	const minDepositAmount = Math.max(2000, sepay.min_amount || 2000);
+	const numericAmount = Number(amountInput);
+	const isAmountValid = Number.isFinite(numericAmount) && numericAmount >= minDepositAmount;
 
 	const defaultMemo = user ? `SHOPACC ${user.ten_dang_nhap.toUpperCase()}` : 'SHOPACC NAPTIEN';
 	const transferContent = activeOrderCode || defaultMemo;
@@ -128,9 +129,9 @@ export default function Deposit(): JSX.Element {
 			return;
 		}
 
-		if (numericAmount < sepay.min_amount) {
-			setError(`Số tiền nạp tối thiểu là ${formatCurrencyVND(sepay.min_amount)}.`);
-			toast.error(`Số tiền nạp tối thiểu là ${formatCurrencyVND(sepay.min_amount)}`);
+		if (!Number.isFinite(numericAmount) || numericAmount < minDepositAmount) {
+			setError(`Số tiền nạp tối thiểu là ${formatCurrencyVND(minDepositAmount)}.`);
+			toast.error(`Số tiền nạp tối thiểu là ${formatCurrencyVND(minDepositAmount)}`);
 			return;
 		}
 
@@ -187,12 +188,21 @@ export default function Deposit(): JSX.Element {
 								</label>
 								<input
 									type="number"
-									min={sepay.min_amount}
+									min={minDepositAmount}
 									step={1000}
 									required
 									placeholder="Nhập số tiền, ví dụ: 50000"
 									value={amountInput}
-									onChange={(e) => setAmountInput(e.target.value)}
+									onKeyDown={(e) => {
+										if (e.key === '-' || e.key === '+' || e.key === 'e' || e.key === 'E') {
+											e.preventDefault();
+										}
+									}}
+									onChange={(e) => {
+										const val = e.target.value;
+										if (val.startsWith('-')) return;
+										setAmountInput(val);
+									}}
 									style={{
 										width: '100%',
 										padding: '12px 14px',
@@ -208,7 +218,7 @@ export default function Deposit(): JSX.Element {
 								/>
 								{!isAmountValid && (
 									<div style={{ color: '#dc2626', fontSize: '0.82rem', fontWeight: 600, marginTop: '6px' }}>
-										Vui lòng nhập số tiền từ {formatCurrencyVND(sepay.min_amount)} trở lên.
+										Vui lòng nhập số tiền từ {formatCurrencyVND(minDepositAmount)} trở lên (không chấp nhận số âm hoặc dưới 2.000đ).
 									</div>
 								)}
 							</div>

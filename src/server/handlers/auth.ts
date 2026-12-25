@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { prisma } from '@/lib/prisma';
 import {
   buildSessionDevice,
@@ -8,19 +9,24 @@ import {
 } from '@/lib/auth';
 import { generateRandomToken, hashPassword, sha256, verifyPassword } from '@/lib/crypto';
 import { jsonError, jsonOk, parseJsonBody } from '@/lib/helpers';
+import { sendPasswordResetEmail } from '@/lib/mailer';
+import { getSiteConfigData } from '@/lib/siteConfig';
 
 export async function handleDangNhap(req: Request) {
   const body = await parseJsonBody(req);
-  const login = String(body.ten_dang_nhap || '').trim();
+  const login = String(body.ten_dang_nhap || body.email || body.login || '').trim();
   const matKhau = String(body.mat_khau || '');
 
   if (!login || !matKhau) {
-    return jsonError('Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu', 422);
+    return jsonError('Vui lòng nhập đầy đủ tên đăng nhập hoặc email và mật khẩu', 422);
   }
 
   const user = await prisma.nguoiDung.findFirst({
     where: {
-      OR: [{ ten_dang_nhap: login }, { email: login }],
+      OR: [
+        { ten_dang_nhap: { equals: login, mode: 'insensitive' } },
+        { email: { equals: login, mode: 'insensitive' } },
+      ],
     },
     include: {
       ho_so: true,
@@ -32,7 +38,7 @@ export async function handleDangNhap(req: Request) {
   });
 
   if (!user || !(await verifyPassword(matKhau, user.mat_khau))) {
-    return jsonError('Tên đăng nhập hoặc mật khẩu không chính xác', 401);
+    return jsonError('Tên đăng nhập, email hoặc mật khẩu không chính xác', 401);
   }
 
   if (user.trang_thai === 'bi_khoa') {
@@ -75,7 +81,10 @@ export async function handleAdminDangNhap(req: Request) {
 
   const user = await prisma.nguoiDung.findFirst({
     where: {
-      OR: [{ ten_dang_nhap: login }, { email: login }],
+      OR: [
+        { ten_dang_nhap: { equals: login, mode: 'insensitive' } },
+        { email: { equals: login, mode: 'insensitive' } },
+      ],
     },
     include: {
       ho_so: true,
@@ -134,34 +143,43 @@ export async function handleAdminDangNhap(req: Request) {
 export async function handleDangKy(req: Request) {
   const body = await parseJsonBody(req);
   const tenDangNhap = String(body.ten_dang_nhap || '').trim();
-  const email = String(body.email || '').trim();
+  const email = String(body.email || '').trim().toLowerCase();
   const matKhau = String(body.mat_khau || '');
   const matKhauConfirm =
     body.mat_khau_confirmation !== undefined ? String(body.mat_khau_confirmation) : undefined;
-  const hoTen = String(body.ho_ten || '').trim() || tenDangNhap;
-  const soDienThoai = body.so_dien_thoai ? String(body.so_dien_thoai).trim() : null;
+  const hoTen = String(body.ho_ten || '').trim();
+  const soDienThoai = String(body.so_dien_thoai || '').trim();
 
+  if (!hoTen || hoTen.length < 2) {
+    return jsonError('Vui lòng nhập đầy đủ họ và tên (ít nhất 2 ký tự)', 422);
+  }
   if (!tenDangNhap || tenDangNhap.length < 3) {
     return jsonError('Tên đăng nhập phải có ít nhất 3 ký tự', 422);
   }
-  if (!email || !email.includes('@')) {
+  if (!/^\d{10}$/.test(soDienThoai)) {
+    return jsonError('Số điện thoại phải là số và đủ 10 chữ số', 422);
+  }
+  if (!email || !/^\S+@\S+\.\S+$/.test(email)) {
     return jsonError('Email không hợp lệ', 422);
   }
   if (!matKhau || matKhau.length < 6) {
     return jsonError('Mật khẩu phải có ít nhất 6 ký tự', 422);
   }
-  if (matKhauConfirm !== undefined && matKhau !== matKhauConfirm) {
+  if (!matKhauConfirm || matKhau !== matKhauConfirm) {
     return jsonError('Xác nhận mật khẩu không khớp', 422);
   }
 
   const existing = await prisma.nguoiDung.findFirst({
     where: {
-      OR: [{ ten_dang_nhap: tenDangNhap }, { email }],
+      OR: [
+        { ten_dang_nhap: { equals: tenDangNhap, mode: 'insensitive' } },
+        { email: { equals: email, mode: 'insensitive' } },
+      ],
     },
   });
 
   if (existing) {
-    if (existing.ten_dang_nhap === tenDangNhap) {
+    if (existing.ten_dang_nhap.toLowerCase() === tenDangNhap.toLowerCase()) {
       return jsonError('Tên đăng nhập đã tồn tại', 422);
     }
     return jsonError('Email đã được sử dụng', 422);
@@ -264,4 +282,152 @@ export async function handleThongTin(req: Request) {
   if (auth.error || !auth.user) return auth.error;
 
   return jsonOk(formatUser(auth.user, auth.isAdminVerified), 'Lấy thông tin người dùng thành công');
+}
+
+export async function handleQuenMatKhau(req: Request) {
+  const body = await parseJsonBody(req);
+  const email = String(body.email || '').trim().toLowerCase();
+
+  if (!email || !/^\S+@\S+\.\S+$/.test(email)) {
+    return jsonError('Vui lòng nhập địa chỉ email hợp lệ', 422);
+  }
+
+  const user = await prisma.nguoiDung.findFirst({
+    where: {
+      email: { equals: email, mode: 'insensitive' },
+    },
+  });
+
+  if (!user) {
+    return jsonError('Không tìm thấy tài khoản nào đăng ký với email này', 404);
+  }
+
+  if (user.trang_thai === 'bi_khoa') {
+    return jsonError('Tài khoản của bạn đã bị khóa', 403);
+  }
+
+  const now = new Date();
+  const oneMinuteAgo = new Date(now.getTime() - 60 * 1000);
+  const recentCode = await prisma.maDatLaiMatKhau.findFirst({
+    where: {
+      id_nguoi_dung: user.id_nguoi_dung,
+      da_su_dung: false,
+      ngay_tao: { gte: oneMinuteAgo },
+    },
+    orderBy: { id_ma_dat_lai_mat_khau: 'desc' },
+  });
+
+  if (recentCode) {
+    return jsonError('Vui lòng đợi ít nhất 60 giây trước khi yêu cầu gửi lại mã mới', 429);
+  }
+
+  const otpCode = String(crypto.randomInt(100000, 1000000));
+  const expiresAt = new Date(now.getTime() + 10 * 60 * 1000);
+
+  await prisma.maDatLaiMatKhau.updateMany({
+    where: {
+      id_nguoi_dung: user.id_nguoi_dung,
+      da_su_dung: false,
+    },
+    data: { da_su_dung: true },
+  });
+
+  const record = await prisma.maDatLaiMatKhau.create({
+    data: {
+      id_nguoi_dung: user.id_nguoi_dung,
+      ma_xac_thuc: sha256(otpCode),
+      het_han_luc: expiresAt,
+      da_su_dung: false,
+      ngay_tao: now,
+    },
+  });
+
+  try {
+    const siteCfg = await getSiteConfigData();
+    await sendPasswordResetEmail({
+      to: user.email,
+      username: user.ten_dang_nhap,
+      code: otpCode,
+      siteName: `${siteCfg.site_name}${siteCfg.site_suffix}`,
+    });
+  } catch (err) {
+    await prisma.maDatLaiMatKhau.update({
+      where: { id_ma_dat_lai_mat_khau: record.id_ma_dat_lai_mat_khau },
+      data: { da_su_dung: true },
+    });
+    const msg = err instanceof Error ? err.message : 'Không thể gửi email mã xác nhận';
+    return jsonError(msg, 500);
+  }
+
+  return jsonOk(
+    { email: user.email, expires_in_seconds: 600 },
+    'Mã xác nhận 6 số đã được gửi về email của bạn. Vui lòng kiểm tra hộp thư (kể cả mục Spam).',
+  );
+}
+
+export async function handleDatLaiMatKhau(req: Request) {
+  const body = await parseJsonBody(req);
+  const email = String(body.email || '').trim().toLowerCase();
+  const maXacThuc = String(body.ma_xac_thuc || body.code || '').trim();
+  const matKhau = String(body.mat_khau || '');
+  const matKhauConfirm =
+    body.mat_khau_confirmation !== undefined ? String(body.mat_khau_confirmation) : undefined;
+
+  if (!email || !/^\S+@\S+\.\S+$/.test(email)) {
+    return jsonError('Email không hợp lệ', 422);
+  }
+  if (!/^\d{6}$/.test(maXacThuc)) {
+    return jsonError('Mã xác nhận phải gồm đúng 6 chữ số', 422);
+  }
+  if (!matKhau || matKhau.length < 6) {
+    return jsonError('Mật khẩu mới phải có ít nhất 6 ký tự', 422);
+  }
+  if (matKhauConfirm !== undefined && matKhau !== matKhauConfirm) {
+    return jsonError('Xác nhận mật khẩu mới không khớp', 422);
+  }
+
+  const user = await prisma.nguoiDung.findFirst({
+    where: {
+      email: { equals: email, mode: 'insensitive' },
+    },
+  });
+
+  if (!user) {
+    return jsonError('Không tìm thấy tài khoản với email này', 404);
+  }
+
+  const now = new Date();
+  const tokenRecord = await prisma.maDatLaiMatKhau.findFirst({
+    where: {
+      id_nguoi_dung: user.id_nguoi_dung,
+      ma_xac_thuc: sha256(maXacThuc),
+      da_su_dung: false,
+      het_han_luc: { gt: now },
+    },
+    orderBy: { id_ma_dat_lai_mat_khau: 'desc' },
+  });
+
+  if (!tokenRecord) {
+    return jsonError('Mã xác nhận không chính xác hoặc đã hết hạn', 422);
+  }
+
+  const hashedPassword = await hashPassword(matKhau);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.nguoiDung.update({
+      where: { id_nguoi_dung: user.id_nguoi_dung },
+      data: { mat_khau: hashedPassword },
+    });
+
+    await tx.maDatLaiMatKhau.update({
+      where: { id_ma_dat_lai_mat_khau: tokenRecord.id_ma_dat_lai_mat_khau },
+      data: { da_su_dung: true },
+    });
+
+    await tx.phienDangNhap.deleteMany({
+      where: { id_nguoi_dung: user.id_nguoi_dung },
+    });
+  });
+
+  return jsonOk(null, 'Đổi mật khẩu thành công! Vui lòng đăng nhập bằng mật khẩu mới.');
 }

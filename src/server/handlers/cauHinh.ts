@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { requireAdminAuth } from '@/lib/auth';
 import { forgetCache, HOME_CACHE_KEY, SITE_CONFIG_CACHE_KEY } from '@/lib/cache';
+import { encryptString, safeDecrypt } from '@/lib/crypto';
 import { getSiteConfigData } from '@/lib/siteConfig';
 import { jsonError, jsonOk, parseJsonBody } from '@/lib/helpers';
 
@@ -38,6 +39,74 @@ export async function handleCapNhatCauHinh(req: Request) {
   forgetCache(HOME_CACHE_KEY);
 
   return handleGetCauHinh();
+}
+
+function maskSecret(val: string): string {
+  if (!val) return '';
+  if (val.length <= 4) return '****';
+  return `${val.slice(0, 2)}${'*'.repeat(Math.min(10, val.length - 4))}${val.slice(-2)}`;
+}
+
+export async function handleGetSmtpCauHinh(req: Request) {
+  const auth = await requireAdminAuth(req);
+  if (auth.error) return auth.error;
+
+  const rows = await prisma.cauHinh.findMany({
+    where: {
+      khoa: { in: ['smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'smtp_from', 'smtp_secure'] },
+    },
+  });
+  const map: Record<string, string> = {};
+  for (const r of rows) {
+    if (r.gia_tri !== null) map[r.khoa] = r.gia_tri;
+  }
+
+  const decryptedPass = map.smtp_pass ? safeDecrypt(map.smtp_pass) : process.env.SMTP_PASS || '';
+
+  return jsonOk(
+    {
+      smtp_host: map.smtp_host || process.env.SMTP_HOST || 'smtp.gmail.com',
+      smtp_port: map.smtp_port || process.env.SMTP_PORT || '587',
+      smtp_user: map.smtp_user || process.env.SMTP_USER || '',
+      smtp_from: map.smtp_from || process.env.SMTP_FROM || '',
+      smtp_secure: map.smtp_secure ?? (process.env.SMTP_SECURE || 'false'),
+      masked_pass: maskSecret(decryptedPass),
+    },
+    'Lấy cấu hình SMTP thành công',
+  );
+}
+
+export async function handleCapNhatSmtpCauHinh(req: Request) {
+  const auth = await requireAdminAuth(req);
+  if (auth.error) return auth.error;
+
+  const body = await parseJsonBody(req);
+  const plainFields: Array<[string, string]> = [
+    ['smtp_host', String(body.smtp_host ?? '').trim()],
+    ['smtp_port', String(body.smtp_port ?? '587').trim() || '587'],
+    ['smtp_user', String(body.smtp_user ?? '').trim()],
+    ['smtp_from', String(body.smtp_from ?? '').trim()],
+    ['smtp_secure', body.smtp_secure === true || body.smtp_secure === 'true' ? 'true' : 'false'],
+  ];
+
+  for (const [key, val] of plainFields) {
+    await prisma.cauHinh.upsert({
+      where: { khoa: key },
+      update: { gia_tri: val },
+      create: { khoa: key, gia_tri: val },
+    });
+  }
+
+  const rawPass = String(body.smtp_pass ?? '').trim();
+  if (rawPass) {
+    await prisma.cauHinh.upsert({
+      where: { khoa: 'smtp_pass' },
+      update: { gia_tri: encryptString(rawPass) },
+      create: { khoa: 'smtp_pass', gia_tri: encryptString(rawPass) },
+    });
+  }
+
+  return handleGetSmtpCauHinh(req);
 }
 
 export async function handleUploadAnh(req: Request) {

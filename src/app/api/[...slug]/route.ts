@@ -1,8 +1,22 @@
 import { NextRequest } from 'next/server';
 import { prisma, resolveDatabaseUrl } from '@/lib/prisma';
 import { jsonError, jsonOk } from '@/lib/helpers';
-import { handleAdminDangNhap, handleDangKy, handleDangNhap, handleDangXuat, handleThongTin } from '@/server/handlers/auth';
-import { handleCapNhatCauHinh, handleGetCauHinh, handleUploadAnh } from '@/server/handlers/cauHinh';
+import {
+  handleAdminDangNhap,
+  handleDangKy,
+  handleDangNhap,
+  handleDangXuat,
+  handleDatLaiMatKhau,
+  handleQuenMatKhau,
+  handleThongTin,
+} from '@/server/handlers/auth';
+import {
+  handleCapNhatCauHinh,
+  handleCapNhatSmtpCauHinh,
+  handleGetCauHinh,
+  handleGetSmtpCauHinh,
+  handleUploadAnh,
+} from '@/server/handlers/cauHinh';
 import { handleDuLieuTrangChu, handleTongQuan } from '@/server/handlers/thongKe';
 import {
   handleCapNhatSePayCauHinh,
@@ -55,10 +69,14 @@ async function routeApi(req: NextRequest, context: { params: Promise<{ slug: str
     if (path === 'auth/dang-ky' && method === 'POST') return await handleDangKy(req);
     if (path === 'auth/dang-xuat' && method === 'POST') return await handleDangXuat(req);
     if (path === 'auth/thong-tin' && method === 'GET') return await handleThongTin(req);
+    if (path === 'auth/quen-mat-khau' && method === 'POST') return await handleQuenMatKhau(req);
+    if (path === 'auth/dat-lai-mat-khau' && method === 'POST') return await handleDatLaiMatKhau(req);
 
     // Site config & image upload
     if (path === 'cau-hinh' && method === 'GET') return await handleGetCauHinh();
     if (path === 'cau-hinh/cap-nhat' && method === 'POST') return await handleCapNhatCauHinh(req);
+    if (path === 'cau-hinh/smtp' && method === 'GET') return await handleGetSmtpCauHinh(req);
+    if (path === 'cau-hinh/smtp' && method === 'POST') return await handleCapNhatSmtpCauHinh(req);
     if (path === 'upload-anh' && method === 'POST') return await handleUploadAnh(req);
 
     // Home bundle & Dashboard stats

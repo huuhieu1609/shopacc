@@ -108,20 +108,39 @@ export default function Login(): JSX.Element {
 						</div>
 
 						<div>
-							<label
+							<div
 								style={{
-									display: 'block',
-									fontWeight: 700,
-									fontSize: '0.86rem',
+									display: 'flex',
+									alignItems: 'center',
+									justifyContent: 'space-between',
 									marginBottom: '6px',
-									color: 'var(--text)',
 								}}
 							>
-								Mật khẩu
-							</label>
+								<label
+									style={{
+										fontWeight: 700,
+										fontSize: '0.86rem',
+										color: 'var(--text)',
+									}}
+								>
+									Mật khẩu
+								</label>
+								<Link
+									href="/quen-mat-khau"
+									style={{
+										fontSize: '0.84rem',
+										fontWeight: 700,
+										color: 'var(--primary)',
+										textDecoration: 'none',
+									}}
+								>
+									Quên mật khẩu?
+								</Link>
+							</div>
 							<input
 								type="password"
 								required
+								autoComplete="current-password"
 								placeholder="Nhập mật khẩu"
 								value={matKhau}
 								onChange={(e) => setMatKhau(e.target.value)}

@@ -1235,10 +1235,32 @@
 @keyframes gamingAuraBreath {
 	0%,
 	100% {
-		filter: drop-shadow(0 3px 8px rgba(232, 93, 44, 0.28));
+		filter: drop-shadow(0 3px 8px rgba(232, 93, 44, 0.3));
 	}
 	50% {
-		filter: drop-shadow(0 4px 14px rgba(255, 140, 66, 0.55));
+		filter: drop-shadow(0 5px 16px rgba(255, 140, 66, 0.68));
+	}
+}
+
+@keyframes gamingHaloPulse {
+	0%,
+	100% {
+		opacity: 0.42;
+		transform: translate(-50%, -50%) scale(0.95);
+	}
+	50% {
+		opacity: 0.88;
+		transform: translate(-50%, -50%) scale(1.08);
+	}
+}
+
+@keyframes gamingBorderGlow {
+	0%,
+	100% {
+		box-shadow: 0 3px 10px rgba(216, 67, 21, 0.35), 0 0 0 0 rgba(255, 193, 7, 0.25);
+	}
+	50% {
+		box-shadow: 0 4px 16px rgba(255, 107, 53, 0.58), 0 0 12px 1px rgba(255, 213, 79, 0.45);
 	}
 }
 
@@ -1256,8 +1278,22 @@
 	margin: 2px auto 0;
 	max-width: 100%;
 	user-select: none;
-	animation: gamingAuraBreath 2.8s ease-in-out infinite;
-	transition: transform 0.2s ease, filter 0.2s ease;
+	animation: gamingAuraBreath 2.6s ease-in-out infinite;
+	transition: transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.22s ease;
+}
+
+.tinix-gaming-aura {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: 78%;
+	height: 76%;
+	border-radius: 999px;
+	background: radial-gradient(circle, rgba(255, 213, 79, 0.52) 0%, rgba(255, 107, 53, 0.28) 52%, transparent 76%);
+	filter: blur(7px);
+	z-index: 0;
+	pointer-events: none;
+	animation: gamingHaloPulse 2.4s ease-in-out infinite;
 }
 
 .tinix-gaming-btn--lg {
@@ -1267,8 +1303,25 @@
 .tinix-cat-card:hover .tinix-gaming-btn,
 .tinix-gaming-link:hover .tinix-gaming-btn,
 .tinix-gaming-btn:hover {
-	transform: translateY(-2px) scale(1.045);
-	filter: brightness(1.07);
+	transform: translateY(-3px) scale(1.06);
+	filter: brightness(1.1);
+}
+
+.tinix-gaming-link:active .tinix-gaming-btn,
+.tinix-gaming-btn:active {
+	transform: translateY(0) scale(0.97);
+}
+
+.tinix-cat-card:hover .tinix-gaming-wing--left,
+.tinix-gaming-link:hover .tinix-gaming-wing--left,
+.tinix-gaming-btn:hover .tinix-gaming-wing--left {
+	left: -2px;
+}
+
+.tinix-cat-card:hover .tinix-gaming-wing--right,
+.tinix-gaming-link:hover .tinix-gaming-wing--right,
+.tinix-gaming-btn:hover .tinix-gaming-wing--right {
+	right: -2px;
 }
 
 .tinix-gaming-plaque-frame {
@@ -1276,9 +1329,9 @@
 	z-index: 2;
 	display: inline-flex;
 	padding: 2px;
-	background: linear-gradient(180deg, #ffe58f 0%, #ff8c42 48%, #c93b12 100%);
+	background: linear-gradient(135deg, #fff3b0 0%, #ffb703 32%, #ff6b35 68%, #c93b12 100%);
 	clip-path: polygon(11px 0%, calc(100% - 11px) 0%, 100% 50%, calc(100% - 11px) 100%, 11px 100%, 0% 50%);
-	box-shadow: 0 3px 10px rgba(216, 67, 21, 0.35);
+	animation: gamingBorderGlow 2.4s ease-in-out infinite;
 }
 
 .tinix-gaming-plaque {
@@ -1289,11 +1342,22 @@
 	justify-content: center;
 	min-width: 126px;
 	padding: 7px 22px;
-	background: linear-gradient(180deg, #ffb347 0%, #ff6b35 48%, #d84315 100%);
+	background: linear-gradient(180deg, #ffbe55 0%, #ff6b35 50%, #d84315 100%);
 	clip-path: polygon(10px 0%, calc(100% - 10px) 0%, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0% 50%);
 	box-shadow:
-		inset 0 2px 4px rgba(255, 250, 220, 0.55),
-		inset 0 -3px 6px rgba(140, 32, 6, 0.38);
+		inset 0 2px 5px rgba(255, 252, 228, 0.72),
+		inset 0 -3px 7px rgba(140, 32, 6, 0.42);
+}
+
+.tinix-gaming-plaque::before {
+	content: '';
+	position: absolute;
+	top: 0;
+	left: 8%;
+	right: 8%;
+	height: 45%;
+	background: linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0));
+	pointer-events: none;
 }
 
 .tinix-gaming-btn--lg .tinix-gaming-plaque {
@@ -1310,12 +1374,18 @@
 	background: linear-gradient(
 		90deg,
 		rgba(255, 255, 255, 0) 0%,
-		rgba(255, 251, 224, 0.72) 50%,
+		rgba(255, 251, 224, 0.78) 50%,
 		rgba(255, 255, 255, 0) 100%
 	);
 	transform: skewX(-24deg);
-	animation: gamingShimmer 2.8s ease-in-out infinite;
+	animation: gamingShimmer 2.6s ease-in-out infinite;
 	pointer-events: none;
+}
+
+.tinix-gaming-shimmer--delay {
+	width: 24%;
+	animation-delay: 0.42s;
+	opacity: 0.7;
 }
 
 .tinix-gaming-label {

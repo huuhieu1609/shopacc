@@ -25,6 +25,41 @@ export default function Register(): JSX.Element {
 		e.preventDefault();
 		setError('');
 
+		const cleanName = hoTen.trim();
+		const cleanUser = tenDangNhap.trim();
+		const cleanPhone = soDienThoai.trim();
+		const cleanEmail = email.trim();
+
+		if (!cleanName || cleanName.length < 2) {
+			const msg = 'Vui lòng nhập đầy đủ họ và tên (ít nhất 2 ký tự)';
+			setError(msg);
+			toast.error(msg);
+			return;
+		}
+		if (!cleanUser || cleanUser.length < 3) {
+			const msg = 'Tên đăng nhập phải có ít nhất 3 ký tự';
+			setError(msg);
+			toast.error(msg);
+			return;
+		}
+		if (!/^\d{10}$/.test(cleanPhone)) {
+			const msg = 'Số điện thoại phải là số và đủ 10 chữ số';
+			setError(msg);
+			toast.error(msg);
+			return;
+		}
+		if (!cleanEmail || !/^\S+@\S+\.\S+$/.test(cleanEmail)) {
+			const msg = 'Vui lòng nhập địa chỉ email hợp lệ';
+			setError(msg);
+			toast.error(msg);
+			return;
+		}
+		if (matKhau.length < 6) {
+			const msg = 'Mật khẩu phải có ít nhất 6 ký tự';
+			setError(msg);
+			toast.error(msg);
+			return;
+		}
 		if (matKhau !== matKhauConfirmation) {
 			setError('Xác nhận mật khẩu không khớp');
 			toast.error('Xác nhận mật khẩu không khớp');
@@ -36,10 +71,10 @@ export default function Register(): JSX.Element {
 			const res = await apiRequest<{ token: string; user: UserProfile }>('/auth/dang-ky', {
 				method: 'POST',
 				body: JSON.stringify({
-					ho_ten: hoTen.trim(),
-					ten_dang_nhap: tenDangNhap.trim(),
-					email: email.trim(),
-					so_dien_thoai: soDienThoai.trim() || null,
+					ho_ten: cleanName,
+					ten_dang_nhap: cleanUser,
+					email: cleanEmail,
+					so_dien_thoai: cleanPhone,
 					mat_khau: matKhau,
 					mat_khau_confirmation: matKhauConfirmation,
 				}),
@@ -110,7 +145,9 @@ export default function Register(): JSX.Element {
 
 					<form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
 						<div>
-							<label style={labelStyle}>Họ và tên</label>
+							<label style={labelStyle}>
+								Họ và tên <span style={{ color: '#ef4444' }}>*</span>
+							</label>
 							<input
 								type="text"
 								required
@@ -123,10 +160,13 @@ export default function Register(): JSX.Element {
 
 						<div className="auth-grid-2">
 							<div>
-								<label style={labelStyle}>Tên đăng nhập</label>
+								<label style={labelStyle}>
+									Tên đăng nhập <span style={{ color: '#ef4444' }}>*</span>
+								</label>
 								<input
 									type="text"
 									required
+									minLength={3}
 									placeholder="namgamer"
 									value={tenDangNhap}
 									onChange={(e) => setTenDangNhap(e.target.value)}
@@ -135,19 +175,27 @@ export default function Register(): JSX.Element {
 							</div>
 
 							<div>
-								<label style={labelStyle}>Số điện thoại</label>
+								<label style={labelStyle}>
+									Số điện thoại (10 số) <span style={{ color: '#ef4444' }}>*</span>
+								</label>
 								<input
-									type="text"
+									type="tel"
+									inputMode="numeric"
+									pattern="[0-9]{10}"
+									maxLength={10}
+									required
 									placeholder="09xxxxxxxx"
 									value={soDienThoai}
-									onChange={(e) => setSoDienThoai(e.target.value)}
+									onChange={(e) => setSoDienThoai(e.target.value.replace(/\D/g, '').slice(0, 10))}
 									style={inputStyle}
 								/>
 							</div>
 						</div>
 
 						<div>
-							<label style={labelStyle}>Email</label>
+							<label style={labelStyle}>
+								Email <span style={{ color: '#ef4444' }}>*</span>
+							</label>
 							<input
 								type="email"
 								required
@@ -160,7 +208,9 @@ export default function Register(): JSX.Element {
 
 						<div className="auth-grid-2">
 							<div>
-								<label style={labelStyle}>Mật khẩu</label>
+								<label style={labelStyle}>
+									Mật khẩu <span style={{ color: '#ef4444' }}>*</span>
+								</label>
 								<input
 									type="password"
 									required
@@ -173,7 +223,9 @@ export default function Register(): JSX.Element {
 							</div>
 
 							<div>
-								<label style={labelStyle}>Xác nhận mật khẩu</label>
+								<label style={labelStyle}>
+									Xác nhận mật khẩu <span style={{ color: '#ef4444' }}>*</span>
+								</label>
 								<input
 									type="password"
 									required

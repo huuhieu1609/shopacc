@@ -241,9 +241,17 @@ export async function handleDuLieuTrangChu() {
     : [];
   const topUserMap = new Map(topUsers.map((u) => [u.id_nguoi_dung, u.ten_dang_nhap]));
 
+  const maskCustomerName = (raw: string): string => {
+    const clean = (raw || '').trim();
+    if (!clean) return '***';
+    const visible = clean.length <= 4 ? 2 : 3;
+    const starsCount = Math.max(3, clean.length - visible);
+    return `${clean.slice(0, visible)}${'*'.repeat(starsCount)}`;
+  };
+
   const topNap = topOrderGrouped.map((row, idx) => ({
     rank: idx + 1,
-    name: topUserMap.get(row.id_nguoi_dung) || `user_${row.id_nguoi_dung}`,
+    name: maskCustomerName(topUserMap.get(row.id_nguoi_dung) || `user_${row.id_nguoi_dung}`),
     amount: toNumber(row._sum.tien_phai_tra),
   }));
 
