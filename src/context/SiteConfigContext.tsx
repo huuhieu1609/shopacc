@@ -19,6 +19,7 @@ export interface SiteConfig {
 	email: string;
 	notice_title?: string;
 	notice_content?: string;
+	snow_enabled?: boolean;
 	banners: BannerSlide[];
 }
 
@@ -39,6 +40,7 @@ const DEFAULT_CONFIG: SiteConfig = {
 	email: 'support@shopacc.vn',
 	notice_title: DEFAULT_NOTICE_TITLE,
 	notice_content: DEFAULT_NOTICE_CONTENT,
+	snow_enabled: false,
 	banners: [
 		{
 			title: 'SIÊU SALE ACC LIÊN QUÂN & FREE FIRE',
@@ -66,6 +68,7 @@ function normalizeConfig(data?: Partial<SiteConfig> | null): SiteConfig {
 		email: data.email || DEFAULT_CONFIG.email,
 		notice_title: data.notice_title || DEFAULT_NOTICE_TITLE,
 		notice_content: data.notice_content || DEFAULT_NOTICE_CONTENT,
+		snow_enabled: Boolean(data.snow_enabled),
 		banners:
 			Array.isArray(data.banners) && data.banners.length > 0
 				? data.banners

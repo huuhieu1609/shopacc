@@ -431,3 +431,50 @@ export async function handleDatLaiMatKhau(req: Request) {
 
   return jsonOk(null, 'Đổi mật khẩu thành công! Vui lòng đăng nhập bằng mật khẩu mới.');
 }
+
+export async function handleDoiMatKhau(req: Request) {
+  const auth = await requireAuth(req);
+  if (auth.error || !auth.user) return auth.error;
+
+  const body = await parseJsonBody(req);
+  const matKhauCu = String(body.mat_khau_cu || '');
+  const matKhauMoi = String(body.mat_khau_moi || '');
+  const matKhauMoiConfirm =
+    body.mat_khau_moi_confirmation !== undefined
+      ? String(body.mat_khau_moi_confirmation)
+      : undefined;
+
+  if (!matKhauCu) {
+    return jsonError('Vui lòng nhập mật khẩu hiện tại', 422);
+  }
+  if (!matKhauMoi || matKhauMoi.length < 6) {
+    return jsonError('Mật khẩu mới phải có ít nhất 6 ký tự', 422);
+  }
+  if (matKhauMoiConfirm !== undefined && matKhauMoi !== matKhauMoiConfirm) {
+    return jsonError('Xác nhận mật khẩu mới không khớp', 422);
+  }
+  if (matKhauCu === matKhauMoi) {
+    return jsonError('Mật khẩu mới phải khác mật khẩu hiện tại', 422);
+  }
+
+  const currentUser = await prisma.nguoiDung.findUnique({
+    where: { id_nguoi_dung: auth.user.id_nguoi_dung },
+    select: { mat_khau: true },
+  });
+  if (!currentUser) {
+    return jsonError('Không tìm thấy tài khoản người dùng', 404);
+  }
+
+  const isOldValid = await verifyPassword(matKhauCu, currentUser.mat_khau);
+  if (!isOldValid) {
+    return jsonError('Mật khẩu hiện tại không chính xác', 422);
+  }
+
+  const hashedPassword = await hashPassword(matKhauMoi);
+  await prisma.nguoiDung.update({
+    where: { id_nguoi_dung: auth.user.id_nguoi_dung },
+    data: { mat_khau: hashedPassword },
+  });
+
+  return jsonOk(null, 'Đổi mật khẩu thành công!');
+}

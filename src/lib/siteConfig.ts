@@ -16,6 +16,7 @@ export interface SiteConfigData {
   email: string;
   notice_title: string;
   notice_content: string;
+  snow_enabled: boolean;
   banners: BannerSlide[];
 }
 
@@ -26,6 +27,7 @@ export function getDefaultSiteConfig(): SiteConfigData {
     hotline: '0901.234.567',
     email: 'support@shopacc.vn',
     notice_title: 'THÔNG BÁO QUAN TRỌNG',
+    snow_enabled: false,
     notice_content: [
       'CHÀO MỪNG BẠN ĐẾN VỚI SHOPHUUHIEU — HỆ THỐNG GIAO DỊCH TỰ ĐỘNG 24/7',
       'Kho tài khoản Liên Quân & game hot chất lượng, cập nhật liên tục, giao dịch tự động và bảo mật thông tin tuyệt đối.',
@@ -88,6 +90,7 @@ export async function getSiteConfigData(): Promise<SiteConfigData> {
     email: map.email ?? defaults.email,
     notice_title: map.notice_title ?? defaults.notice_title,
     notice_content: !rawNotice || isLegacyDraft ? defaults.notice_content : map.notice_content,
+    snow_enabled: map.snow_enabled === 'true' || map.snow_enabled === '1',
     banners,
   };
 

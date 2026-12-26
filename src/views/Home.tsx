@@ -17,6 +17,7 @@ import {
 	getProductThumb,
 } from '../components/shop/ProductAccountCard';
 import { GamingViewAllButton } from '../components/shop/GamingViewAllButton';
+import { SnowfallEffect } from '../components/shop/SnowfallEffect';
 
 const FALLBACK_GAME_IMG =
 	'https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=600&q=80';
@@ -165,6 +166,7 @@ export default function Home(): JSX.Element {
 
 	return (
 		<UserLayout>
+			{config.snow_enabled && <SnowfallEffect />}
 			{/* Banner: Căn đều 1280px đồng bộ với Header, Danh mục & Tài khoản */}
 			<section className="shop-section">
 				<div className="home-banner-card">

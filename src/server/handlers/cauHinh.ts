@@ -35,6 +35,18 @@ export async function handleCapNhatCauHinh(req: Request) {
     });
   }
 
+  if ('snow_enabled' in body && body.snow_enabled !== undefined && body.snow_enabled !== null) {
+    const enabledVal =
+      body.snow_enabled === true || body.snow_enabled === 'true' || body.snow_enabled === '1'
+        ? 'true'
+        : 'false';
+    await prisma.cauHinh.upsert({
+      where: { khoa: 'snow_enabled' },
+      update: { gia_tri: enabledVal },
+      create: { khoa: 'snow_enabled', gia_tri: enabledVal },
+    });
+  }
+
   forgetCache(SITE_CONFIG_CACHE_KEY);
   forgetCache(HOME_CACHE_KEY);
 

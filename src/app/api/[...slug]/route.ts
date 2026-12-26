@@ -7,6 +7,7 @@ import {
   handleDangNhap,
   handleDangXuat,
   handleDatLaiMatKhau,
+  handleDoiMatKhau,
   handleQuenMatKhau,
   handleThongTin,
 } from '@/server/handlers/auth';
@@ -71,6 +72,7 @@ async function routeApi(req: NextRequest, context: { params: Promise<{ slug: str
     if (path === 'auth/thong-tin' && method === 'GET') return await handleThongTin(req);
     if (path === 'auth/quen-mat-khau' && method === 'POST') return await handleQuenMatKhau(req);
     if (path === 'auth/dat-lai-mat-khau' && method === 'POST') return await handleDatLaiMatKhau(req);
+    if (path === 'auth/doi-mat-khau' && method === 'POST') return await handleDoiMatKhau(req);
 
     // Site config & image upload
     if (path === 'cau-hinh' && method === 'GET') return await handleGetCauHinh();

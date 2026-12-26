@@ -14,6 +14,7 @@ export default function AdminSettings(): JSX.Element {
 	const [email, setEmail] = useState(config.email);
 	const [noticeTitle, setNoticeTitle] = useState(config.notice_title ?? 'THÔNG BÁO QUAN TRỌNG');
 	const [noticeContent, setNoticeContent] = useState(config.notice_content ?? '');
+	const [snowEnabled, setSnowEnabled] = useState(Boolean(config.snow_enabled));
 	const [banners, setBanners] = useState<BannerSlide[]>(config.banners);
 	const [sepayBankName, setSepayBankName] = useState('MBBank');
 	const [sepayBankAccount, setSepayBankAccount] = useState('0342211914');
@@ -39,6 +40,7 @@ export default function AdminSettings(): JSX.Element {
 		setEmail(config.email);
 		setNoticeTitle(config.notice_title ?? 'THÔNG BÁO QUAN TRỌNG');
 		setNoticeContent(config.notice_content ?? '');
+		setSnowEnabled(Boolean(config.snow_enabled));
 		setBanners(config.banners);
 	}, [config]);
 
@@ -133,6 +135,7 @@ export default function AdminSettings(): JSX.Element {
 			email: email.trim(),
 			notice_title: noticeTitle.trim() || 'THÔNG BÁO QUAN TRỌNG',
 			notice_content: noticeContent.trim(),
+			snow_enabled: snowEnabled,
 			banners: banners.filter((b) => b.image.trim() !== ''),
 		};
 
@@ -259,6 +262,62 @@ export default function AdminSettings(): JSX.Element {
 								style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1.5px solid var(--border)', boxSizing: 'border-box' }}
 							/>
 						</div>
+					</div>
+
+					{/* Bật / tắt hiệu ứng tuyết rơi trang chủ */}
+					<div
+						style={{
+							marginTop: '18px',
+							padding: '14px 16px',
+							borderRadius: '12px',
+							background: snowEnabled ? '#eff6ff' : '#f8fafc',
+							border: snowEnabled ? '1.5px solid #93c5fd' : '1.5px solid var(--border)',
+							display: 'flex',
+							alignItems: 'center',
+							justifyContent: 'space-between',
+							gap: '16px',
+							flexWrap: 'wrap',
+						}}
+					>
+						<div>
+							<div style={{ fontWeight: 800, fontSize: '0.94rem', color: 'var(--text)' }}>
+								❄️ Hiệu ứng tuyết rơi trang chủ
+							</div>
+							<div style={{ fontSize: '0.82rem', color: 'var(--text-light)', marginTop: '2px' }}>
+								Khi bật, trang chủ khách hàng sẽ hiển thị hiệu ứng tuyết rơi nhẹ nhàng không cản thao tác click.
+							</div>
+						</div>
+						<button
+							type="button"
+							role="switch"
+							aria-checked={snowEnabled}
+							onClick={() => setSnowEnabled((prev) => !prev)}
+							style={{
+								display: 'inline-flex',
+								alignItems: 'center',
+								gap: '10px',
+								padding: '6px 14px 6px 8px',
+								borderRadius: '999px',
+								border: 'none',
+								cursor: 'pointer',
+								fontWeight: 800,
+								fontSize: '0.84rem',
+								background: snowEnabled ? 'var(--gradient-primary)' : '#cbd5e1',
+								color: snowEnabled ? '#ffffff' : '#334155',
+								transition: 'all 0.2s ease',
+							}}
+						>
+							<span
+								style={{
+									width: '20px',
+									height: '20px',
+									borderRadius: '50%',
+									background: '#ffffff',
+									boxShadow: '0 1px 4px rgba(0,0,0,0.2)',
+								}}
+							/>
+							{snowEnabled ? 'ĐANG BẬT' : 'ĐANG TẮT'}
+						</button>
 					</div>
 				</div>
 
