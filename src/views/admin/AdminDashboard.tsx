@@ -62,7 +62,6 @@ const MODULES = [
 	{ to: '/admin/nap-tien', title: 'Nạp tiền', desc: 'Quản lý giao dịch nạp tiền vào ví' },
 	{ to: '/admin/so-du', title: 'Số dư thành viên', desc: 'Cộng / trừ tiền trực tiếp & biến động ví' },
 	{ to: '/admin/nguoi-dung', title: 'Người dùng', desc: 'Quản lý tài khoản khách hàng' },
-	{ to: '/admin/phan-quyen', title: 'Phân quyền', desc: 'Vai trò, quyền hạn & gán quyền' },
 	{ to: '/admin/cong-tac-vien', title: 'Cộng tác viên', desc: 'Quản lý đại lý & mức chiết khấu' },
 	{ to: '/admin/cau-hinh', title: 'Cấu hình Website', desc: 'Đổi tên TopCore & tải ảnh Banner' },
 ];

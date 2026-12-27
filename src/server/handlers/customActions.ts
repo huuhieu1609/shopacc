@@ -347,67 +347,17 @@ export async function handleViTienDieuChinh(req: Request) {
 export async function handleVaiTroGanQuyen(req: Request) {
   const auth = await requireAdminAuth(req);
   if (auth.error) return auth.error;
-
-  const body = await parseJsonBody(req);
-  const idVaiTro = toInt(body.id_vai_tro);
-  const permIds = Array.isArray(body.id_quyen_han_list)
-    ? body.id_quyen_han_list.map((v) => toInt(v)).filter((v): v is number => v !== null)
-    : null;
-
-  if (!idVaiTro || !permIds) {
-    return jsonError('Vui lòng truyền id_vai_tro và id_quyen_han_list', 422);
-  }
-
-  await prisma.$transaction(async (tx) => {
-    await tx.vaiTroQuyenHan.deleteMany({ where: { id_vai_tro: idVaiTro } });
-    if (permIds.length > 0) {
-      await tx.vaiTroQuyenHan.createMany({
-        data: permIds.map((id_quyen_han) => ({ id_vai_tro: idVaiTro, id_quyen_han })),
-        skipDuplicates: true,
-      });
-    }
-  });
-
-  const fresh = await prisma.vaiTro.findUnique({
-    where: { id_vai_tro: idVaiTro },
-    include: { vai_tro_quyen_han: { include: { quyen_han: true } } },
-  });
-
-  return jsonOk(fresh, 'Cập nhật phân quyền cho vai trò thành công');
+  return jsonError(
+    'Tính năng phân quyền đã bị vô hiệu hóa để bảo mật. Chỉ tài khoản admin duy nhất được phép quản trị.',
+    403,
+  );
 }
 
 export async function handleNguoiDungGanVaiTro(req: Request) {
   const auth = await requireAdminAuth(req);
   if (auth.error) return auth.error;
-
-  const body = await parseJsonBody(req);
-  const idNguoiDung = toInt(body.id_nguoi_dung);
-  const roleIds = Array.isArray(body.id_vai_tro_list)
-    ? body.id_vai_tro_list.map((v) => toInt(v)).filter((v): v is number => v !== null)
-    : null;
-
-  if (!idNguoiDung || !roleIds) {
-    return jsonError('Vui lòng truyền id_nguoi_dung và id_vai_tro_list', 422);
-  }
-
-  await prisma.$transaction(async (tx) => {
-    await tx.nguoiDungVaiTro.deleteMany({ where: { id_nguoi_dung: idNguoiDung } });
-    if (roleIds.length > 0) {
-      await tx.nguoiDungVaiTro.createMany({
-        data: roleIds.map((id_vai_tro) => ({ id_nguoi_dung: idNguoiDung, id_vai_tro })),
-        skipDuplicates: true,
-      });
-    }
-  });
-
-  const fresh = await prisma.nguoiDung.findUnique({
-    where: { id_nguoi_dung: idNguoiDung },
-    include: {
-      ho_so: true,
-      vi_tien: true,
-      nguoi_dung_vai_tro: { include: { vai_tro: true } },
-    },
-  });
-
-  return jsonOk(fresh, 'Cập nhật vai trò cho người dùng thành công');
+  return jsonError(
+    'Tính năng gán vai trò Admin đã bị vô hiệu hóa để bảo mật. Không tài khoản nào có thể được nâng quyền Admin.',
+    403,
+  );
 }

@@ -5,6 +5,18 @@ import { jsonError, toNumber } from './helpers';
 
 const ADMIN_MARKER_RE = /\[ADM1:([0-9a-f]{32})\]/g;
 
+function getOwnerAdminUsername(): string {
+  return (process.env.SUPER_ADMIN_USERNAME?.trim() || 'admin').toLowerCase();
+}
+
+export function isOwnerAdminAccount(user: { id_nguoi_dung: number; ten_dang_nhap: string } | null | undefined): boolean {
+  if (!user) return false;
+  return (
+    Number(user.id_nguoi_dung) === 1 &&
+    String(user.ten_dang_nhap || '').trim().toLowerCase() === getOwnerAdminUsername()
+  );
+}
+
 function getAdminAccessCode(): string {
   return process.env.ADMIN_ACCESS_CODE?.trim() || 'huuhieudeptrai1609';
 }
@@ -71,30 +83,10 @@ export function formatUser(user: AuthUserWithRelations, adminSessionVerified = f
     .map((r) => r.vai_tro?.ten_vai_tro)
     .filter((name): name is string => Boolean(name));
 
-  let hasAdminRole = false;
-  let primaryRole = roleNames[0] || 'KhachHang';
-
-  for (const roleName of roleNames) {
-    const normalized = roleName.trim().toLowerCase();
-    if (
-      [
-        'admin',
-        'administrator',
-        'quan_tri',
-        'quản trị',
-        'nhanvien',
-        'nhan_vien',
-        'nhân viên',
-        'staff',
-      ].includes(normalized) ||
-      normalized.includes('admin')
-    ) {
-      hasAdminRole = true;
-      if (normalized.includes('admin')) {
-        primaryRole = roleName;
-      }
-    }
-  }
+  // SECURITY: Role/permission management is disabled. Only the single owner admin account (id=1, username='admin')
+  // can hold admin privileges, regardless of any role rows in the database.
+  const isOwner = isOwnerAdminAccount(user);
+  const primaryRole = isOwner ? 'Admin' : 'KhachHang';
 
   return {
     id_nguoi_dung: user.id_nguoi_dung,
@@ -107,9 +99,9 @@ export function formatUser(user: AuthUserWithRelations, adminSessionVerified = f
       `https://ui-avatars.com/api/?name=${encodeURIComponent(user.ten_dang_nhap)}&background=ff6b35&color=fff`,
     so_du: toNumber(user.vi_tien?.so_du, 0),
     vai_tro: primaryRole,
-    vai_tro_list: roleNames,
-    has_admin_role: hasAdminRole,
-    is_admin: hasAdminRole && adminSessionVerified,
+    vai_tro_list: isOwner ? ['Admin'] : roleNames.filter((n) => !n.toLowerCase().includes('admin')),
+    has_admin_role: isOwner,
+    is_admin: isOwner && adminSessionVerified,
   };
 }
 

@@ -581,6 +581,12 @@ export function isCrudResource(resource: string): boolean {
 }
 
 const PUBLIC_CATALOG_RESOURCES = new Set(['tro-choi', 'danh-muc', 'san-pham']);
+const LOCKED_RBAC_RESOURCES = new Set([
+  'vai-tro',
+  'quyen-han',
+  'nguoi-dung-vai-tro',
+  'vai-tro-quyen-han',
+]);
 
 export async function handleCrudRequest(req: Request, resource: string, action?: string) {
   const cfg = RESOURCE_MAP[resource];
@@ -671,6 +677,12 @@ export async function handleCrudRequest(req: Request, resource: string, action?:
     }
 
     // Mutations require admin auth (except logged-in customers creating a pending deposit)
+    if (LOCKED_RBAC_RESOURCES.has(resource)) {
+      return jsonError(
+        'Tính năng phân quyền đã bị vô hiệu hóa để bảo mật. Không tài khoản nào có thể chỉnh sửa vai trò hoặc quyền Admin.',
+        403,
+      );
+    }
     const isCustomerDepositCreate =
       resource === 'nap-tien' &&
       ((!action && method === 'POST') || (action === 'them' && method === 'POST'));
@@ -1001,6 +1013,10 @@ export async function handleCrudRequest(req: Request, resource: string, action?:
       });
       if (!existing) {
         return jsonError(`Không tìm thấy ${cfg.label}`, 404);
+      }
+
+      if (resource === 'nguoi-dung' && recordId === 1) {
+        return jsonError('Không thể xóa tài khoản Admin gốc của hệ thống.', 403);
       }
 
       if (resource === 'tai-khoan-game') {

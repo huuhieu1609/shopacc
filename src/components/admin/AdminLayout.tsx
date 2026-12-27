@@ -21,7 +21,6 @@ const ADMIN_NAV = [
 	{ to: '/admin/nap-tien', label: 'Quản lý Nạp tiền', short: 'Nạp tiền' },
 	{ to: '/admin/so-du', label: 'Quản lý Số dư thành viên', short: 'Số dư' },
 	{ to: '/admin/nguoi-dung', label: 'Quản lý Người dùng', short: 'Thành viên' },
-	{ to: '/admin/phan-quyen', label: 'Quản lý Phân quyền', short: 'Phân quyền' },
 	{ to: '/admin/cong-tac-vien', label: 'Quản lý Cộng tác viên', short: 'CTV' },
 	{ to: '/admin/cau-hinh', label: 'Cấu hình Website & Banner', short: 'Cấu hình' },
 ];
