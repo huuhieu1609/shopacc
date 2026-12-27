@@ -1,5 +1,6 @@
+import crypto from 'node:crypto';
 import { prisma } from '@/lib/prisma';
-import { requireAdminAuth, requireAuth } from '@/lib/auth';
+import { getClientIp, requireAdminAuth, requireAuth } from '@/lib/auth';
 import { forgetCache, HOME_CACHE_KEY } from '@/lib/cache';
 import { encryptString, hashPassword, safeDecrypt } from '@/lib/crypto';
 import {
@@ -12,6 +13,7 @@ import {
   toInt,
   toNumber,
 } from '@/lib/helpers';
+import { checkRateLimit, rateLimitError } from '@/lib/rateLimit';
 import { syncSanPhamStockAndStatus } from './stockSync';
 import { deleteTaiKhoanGamePreservingOrders } from './customActions';
 
@@ -596,6 +598,9 @@ export async function handleCrudRequest(req: Request, resource: string, action?:
       if (!PUBLIC_CATALOG_RESOURCES.has(resource)) {
         const adminAuth = await requireAdminAuth(req);
         if (adminAuth.error) return adminAuth.error;
+      } else {
+        const rlPublic = checkRateLimit(`pub-get:${getClientIp(req)}`, 120, 60_000);
+        if (!rlPublic.allowed) return rateLimitError(rlPublic.retryAfterSec);
       }
       const isAll = url.searchParams.get('all') === '1' || url.searchParams.get('all') === 'true';
       const orderBy = { [cfg.primaryKey]: 'desc' };
@@ -644,6 +649,9 @@ export async function handleCrudRequest(req: Request, resource: string, action?:
       if (!PUBLIC_CATALOG_RESOURCES.has(resource)) {
         const adminAuth = await requireAdminAuth(req);
         if (adminAuth.error) return adminAuth.error;
+      } else {
+        const rlShow = checkRateLimit(`pub-show:${getClientIp(req)}`, 120, 60_000);
+        if (!rlShow.allowed) return rateLimitError(rlShow.retryAfterSec);
       }
       const body = method === 'POST' ? await parseJsonBody(req) : {};
       const recordId = toInt(body[cfg.primaryKey] ?? url.searchParams.get(cfg.primaryKey));
@@ -675,8 +683,17 @@ export async function handleCrudRequest(req: Request, resource: string, action?:
     if ((!action && method === 'POST') || (action === 'them' && method === 'POST')) {
       const data = buildPayload(cfg, body, false);
       if (isCustomerDepositCreate && !auth.isAdminVerified) {
+        const ip = getClientIp(req);
+        const rlDepUser = checkRateLimit(`dep-u:${auth.user.id_nguoi_dung}`, 10, 5 * 60_000);
+        if (!rlDepUser.allowed) return rateLimitError(rlDepUser.retryAfterSec);
+        const rlDepIp = checkRateLimit(`dep-ip:${ip}`, 20, 5 * 60_000);
+        if (!rlDepIp.allowed) return rateLimitError(rlDepIp.retryAfterSec);
+
+        // Always enforce user ownership, pending state, and safe server-generated deposit code/memo
         data.id_nguoi_dung = auth.user.id_nguoi_dung;
         data.trang_thai = 'cho_xu_ly';
+        data.ma_giao_dich = `NAP${formatCodeTimestamp(new Date())}${crypto.randomInt(10, 100)}`;
+        data.noi_dung_chuyen_khoan = `SHOPACC ${auth.user.ten_dang_nhap}`;
       }
 
       // Resource-specific create hooks

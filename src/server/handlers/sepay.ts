@@ -1,16 +1,23 @@
+import crypto from 'crypto';
 import { prisma } from '@/lib/prisma';
-import { formatUser, requireAuth, type AuthUserWithRelations } from '@/lib/auth';
+import { formatUser, getClientIp, requireAuth, type AuthUserWithRelations } from '@/lib/auth';
 import { forgetCache, HOME_CACHE_KEY } from '@/lib/cache';
 import { formatCodeTimestamp, jsonError, jsonOk, parseJsonBody, toNumber } from '@/lib/helpers';
+import { checkRateLimit, rateLimitError } from '@/lib/rateLimit';
 import type { Prisma } from '@prisma/client';
 
 interface SePaySettings {
   apiToken: string;
+  webhookSecret: string;
   baseUrl: string;
   bankAccount: string;
   bankName: string;
   accountName: string;
 }
+
+const globalSepay = globalThis as unknown as {
+  __shopaccSepaySyncInflight?: Promise<{ transactions: Record<string, unknown>[]; creditedCount: number; creditedTotal: number }>;
+};
 
 function normalizeSePayToken(raw: string | undefined): string {
   if (!raw) return '';
@@ -33,6 +40,7 @@ async function getSePaySettings(): Promise<SePaySettings> {
       khoa: {
         in: [
           'sepay_api_token',
+          'sepay_webhook_secret',
           'sepay_base_url',
           'sepay_bank_account',
           'sepay_bank_name',
@@ -60,6 +68,8 @@ async function getSePaySettings(): Promise<SePaySettings> {
     normalizeSePayToken(dbMap.sepay_api_token) ||
     normalizeSePayToken(process.env.SEPAY_API_TOKEN) ||
     '';
+  const webhookSecret =
+    process.env.SEPAY_WEBHOOK_SECRET?.trim() || dbMap.sepay_webhook_secret || '';
 
   let accountName = dbMap.sepay_account_name || '';
   if (!accountName) {
@@ -71,7 +81,7 @@ async function getSePaySettings(): Promise<SePaySettings> {
     accountName = dbBank?.ten_chu_tai_khoan || 'SHOPACC MBBANK';
   }
 
-  return { apiToken, baseUrl, bankAccount, bankName, accountName };
+  return { apiToken, webhookSecret, baseUrl, bankAccount, bankName, accountName };
 }
 
 export async function handleSePayThongTin() {
@@ -151,10 +161,18 @@ export async function handleCapNhatSePayCauHinh(req: Request) {
 async function processSePayTransaction(
   txData: Record<string, unknown>,
   preferredUser: AuthUserWithRelations | null,
+  expectedBankAccount: string,
 ): Promise<number> {
   const rawId = String(txData.id || '').trim();
   const sepayTxId = `SEPAY-${rawId}`;
-  if (!rawId) return 0;
+  // Reject forged or synthetic IDs; real SePay transaction IDs are non-empty and never start with wh_
+  if (!rawId || rawId.startsWith('wh_')) return 0;
+
+  const txAccount = String(txData.account_number || '').replace(/\s+/g, '');
+  const cleanExpectedAccount = expectedBankAccount.replace(/\s+/g, '');
+  if (txAccount && cleanExpectedAccount && txAccount !== cleanExpectedAccount) {
+    return 0;
+  }
 
   const alreadyProcessed = await prisma.giaoDichThanhToan.findFirst({
     where: { ma_giao_dich_ngoai: sepayTxId },
@@ -164,9 +182,9 @@ async function processSePayTransaction(
   const amountIn = toNumber(txData.amount_in, 0);
   const content = String(txData.transaction_content || '').toUpperCase();
   const contentCompact = content.replace(/[^A-Z0-9]/g, '');
-  if (amountIn < 2000 || !contentCompact) return 0;
+  if (!Number.isFinite(amountIn) || amountIn < 2000 || !contentCompact) return 0;
 
-  // 1. Match pending deposit order (prioritize exact ma_giao_dich match before generic memo)
+  // 1. Match pending deposit order by unique NAP... code (never match short/arbitrary memo substrings)
   const pendingDeposits = await prisma.napTien.findMany({
     where: {
       trang_thai: 'cho_xu_ly',
@@ -178,34 +196,29 @@ async function processSePayTransaction(
   let matchedDeposit = null;
   for (const dep of pendingDeposits) {
     const code = String(dep.ma_giao_dich || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (code && contentCompact.includes(code)) {
+    if (code.length >= 10 && contentCompact.includes(code)) {
       matchedDeposit = dep;
       break;
     }
   }
 
-  if (!matchedDeposit) {
-    for (const dep of pendingDeposits) {
-      const memo = String(dep.noi_dung_chuyen_khoan || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-      if (memo && contentCompact.includes(memo)) {
-        matchedDeposit = dep;
-        break;
-      }
-    }
-  }
-
-  // 2. Fallback: match "SHOPACC <USERNAME>"
+  // 2. Fallback: exact boundary match for "SHOPACC <USERNAME>" (longest username first to prevent prefix collisions)
   let targetUserId: number | null = matchedDeposit?.id_nguoi_dung ?? null;
   if (!targetUserId) {
-    const candidates = preferredUser
-      ? [{ id_nguoi_dung: preferredUser.id_nguoi_dung, ten_dang_nhap: preferredUser.ten_dang_nhap }]
-      : await prisma.nguoiDung.findMany({
-          select: { id_nguoi_dung: true, ten_dang_nhap: true },
-        });
+    const candidates = (
+      preferredUser
+        ? [{ id_nguoi_dung: preferredUser.id_nguoi_dung, ten_dang_nhap: preferredUser.ten_dang_nhap }]
+        : await prisma.nguoiDung.findMany({
+            select: { id_nguoi_dung: true, ten_dang_nhap: true },
+          })
+    ).sort((a, b) => b.ten_dang_nhap.length - a.ten_dang_nhap.length);
 
+    const normalizedRaw = content.replace(/[^A-Z0-9]+/g, ' ');
     for (const u of candidates) {
       const unameCompact = u.ten_dang_nhap.toUpperCase().replace(/[^A-Z0-9]/g, '');
-      if (unameCompact && contentCompact.includes(`SHOPACC${unameCompact}`)) {
+      if (!unameCompact || unameCompact.length < 2) continue;
+      const boundaryPattern = new RegExp(`(?:^|\\s)SHOPACC\\s*${unameCompact}(?:\\s|$)`);
+      if (boundaryPattern.test(normalizedRaw) || contentCompact.includes(`SHOPACC${unameCompact}`)) {
         targetUserId = u.id_nguoi_dung;
         break;
       }
@@ -229,20 +242,25 @@ async function processSePayTransaction(
 
     let napTien;
     if (matchedDeposit) {
-      napTien = await tx.napTien.update({
-        where: { id_nap_tien: matchedDeposit.id_nap_tien },
+      // Atomically claim the pending deposit so concurrent webhook + polling cannot double-credit
+      const claimed = await tx.napTien.updateMany({
+        where: { id_nap_tien: matchedDeposit.id_nap_tien, trang_thai: 'cho_xu_ly' },
         data: {
           so_tien: amountIn,
           trang_thai: 'thanh_cong',
           thoi_gian_thanh_toan: now,
         },
       });
+      if (claimed.count !== 1) return 0;
+      napTien = await tx.napTien.findUniqueOrThrow({
+        where: { id_nap_tien: matchedDeposit.id_nap_tien },
+      });
     } else {
       napTien = await tx.napTien.create({
         data: {
           id_nguoi_dung: targetUserId!,
           id_phuong_thuc_thanh_toan: anyPt.id_phuong_thuc_thanh_toan,
-          ma_giao_dich: `NAP${formatCodeTimestamp(now)}${Math.floor(10 + Math.random() * 90)}`,
+          ma_giao_dich: `NAP${formatCodeTimestamp(now)}${crypto.randomInt(10, 100)}`,
           so_tien: amountIn,
           noi_dung_chuyen_khoan: content,
           trang_thai: 'thanh_cong',
@@ -265,13 +283,12 @@ async function processSePayTransaction(
       });
     }
 
-    const soDuTruoc = toNumber(vi.so_du);
-    const soDuSau = soDuTruoc + amountIn;
-
-    await tx.viTien.update({
+    const updatedVi = await tx.viTien.update({
       where: { id_vi_tien: vi.id_vi_tien },
-      data: { so_du: soDuSau },
+      data: { so_du: { increment: amountIn } },
     });
+    const soDuSau = toNumber(updatedVi.so_du);
+    const soDuTruoc = soDuSau - amountIn;
 
     await tx.giaoDichVi.create({
       data: {
@@ -311,41 +328,26 @@ async function processSePayTransaction(
   return credited;
 }
 
-export async function handleSePayKiemTra(req: Request) {
-  const auth = await requireAuth(req);
-  if (auth.error || !auth.user) return auth.error;
-
-  const cfg = await getSePaySettings();
-
-  if (!cfg.apiToken) {
-    return jsonError(
-      'Chưa cấu hình SEPAY_API_TOKEN. Vui lòng nhập SePay API Token trong Admin → Cấu hình Website hoặc biến môi trường Vercel.',
-      500,
-    );
-  }
-
-  let payload: { transactions?: Record<string, unknown>[] } = {};
-  try {
-    const res = await fetch(
-      `${cfg.baseUrl}/transactions/list?account_number=${encodeURIComponent(cfg.bankAccount)}&limit=20`,
-      {
-        headers: {
-          Authorization: `Bearer ${cfg.apiToken}`,
-          Accept: 'application/json',
-        },
-        cache: 'no-store',
+async function syncFromVerifiedSePayApi(
+  cfg: SePaySettings,
+  preferredUser: AuthUserWithRelations | null,
+): Promise<{ transactions: Record<string, unknown>[]; creditedCount: number; creditedTotal: number }> {
+  const res = await fetch(
+    `${cfg.baseUrl}/transactions/list?account_number=${encodeURIComponent(cfg.bankAccount)}&limit=20`,
+    {
+      headers: {
+        Authorization: `Bearer ${cfg.apiToken}`,
+        Accept: 'application/json',
       },
-    );
+      cache: 'no-store',
+    },
+  );
 
-    if (!res.ok) {
-      return jsonError(`SePay trả về lỗi HTTP ${res.status}`, 502);
-    }
-
-    payload = (await res.json()) as { transactions?: Record<string, unknown>[] };
-  } catch (err) {
-    return jsonError(`Không thể kết nối tới SePay: ${err instanceof Error ? err.message : 'Unknown error'}`, 502);
+  if (!res.ok) {
+    throw new Error(`SePay trả về lỗi HTTP ${res.status}`);
   }
 
+  const payload = (await res.json()) as { transactions?: Record<string, unknown>[] };
   const transactions = Array.isArray(payload.transactions) ? payload.transactions : [];
   let creditedCount = 0;
   let creditedTotal = 0;
@@ -354,48 +356,105 @@ export async function handleSePayKiemTra(req: Request) {
     const amountIn = toNumber(tx.amount_in, 0);
     if (amountIn < 2000) continue;
 
-    const credited = await processSePayTransaction(tx, auth.user);
+    const credited = await processSePayTransaction(tx, preferredUser, cfg.bankAccount);
     if (credited > 0) {
       creditedCount++;
       creditedTotal += credited;
     }
   }
 
+  return { transactions, creditedCount, creditedTotal };
+}
+
+export async function handleSePayKiemTra(req: Request) {
+  const auth = await requireAuth(req);
+  if (auth.error || !auth.user) return auth.error;
+
+  const ip = getClientIp(req);
+  const rlUser = checkRateLimit(`sepay-check-u:${auth.user.id_nguoi_dung}`, 15, 60_000);
+  if (!rlUser.allowed) return rateLimitError(rlUser.retryAfterSec);
+  const rlIp = checkRateLimit(`sepay-check-ip:${ip}`, 30, 60_000);
+  if (!rlIp.allowed) return rateLimitError(rlIp.retryAfterSec);
+
+  const cfg = await getSePaySettings();
+
+  if (!cfg.apiToken) {
+    return jsonError(
+      'Chưa cấu hình SEPAY_API_TOKEN. Vui lòng nhập SePay API Token trong Admin → Cấu hình Website hoặc biến môi trường.',
+      500,
+    );
+  }
+
+  let syncRes: { transactions: Record<string, unknown>[]; creditedCount: number; creditedTotal: number };
+  try {
+    syncRes = await syncFromVerifiedSePayApi(cfg, auth.user);
+  } catch (err) {
+    return jsonError(`Không thể kết nối tới SePay: ${err instanceof Error ? err.message : 'Unknown error'}`, 502);
+  }
+
   const vi = await prisma.viTien.findUnique({
     where: { id_nguoi_dung: auth.user.id_nguoi_dung },
   });
 
-  const formattedTotal = new Intl.NumberFormat('vi-VN').format(creditedTotal);
+  const formattedTotal = new Intl.NumberFormat('vi-VN').format(syncRes.creditedTotal);
 
   return jsonOk(
     {
-      matched_count: creditedCount,
-      credited_amount: creditedTotal,
+      matched_count: syncRes.creditedCount,
+      credited_amount: syncRes.creditedTotal,
       so_du_moi: toNumber(vi?.so_du, 0),
-      transactions_checked: transactions.length,
+      transactions_checked: syncRes.transactions.length,
     },
-    creditedCount > 0
+    syncRes.creditedCount > 0
       ? `Nạp tiền thành công +${formattedTotal}đ qua SePay!`
       : 'Chưa phát hiện giao dịch chuyển khoản mới khớp với tài khoản của bạn.',
   );
 }
 
-export async function handleSePayWebhook(req: Request) {
-  const tx = await parseJsonBody(req);
-  const amountIn = toNumber(tx.transferAmount ?? tx.amount_in, 0);
+function timingSafeSecretMatch(provided: string, expected: string): boolean {
+  const a = crypto.createHash('sha256').update(provided).digest();
+  const b = crypto.createHash('sha256').update(expected).digest();
+  return crypto.timingSafeEqual(a, b);
+}
 
-  if (amountIn < 2000) {
-    return jsonOk({ credited: 0 }, 'Bỏ qua giao dịch dưới 2.000đ');
+export async function handleSePayWebhook(req: Request) {
+  const ip = getClientIp(req);
+  const rlIp = checkRateLimit(`sepay-wh-ip:${ip}`, 20, 60_000);
+  if (!rlIp.allowed) return rateLimitError(rlIp.retryAfterSec);
+
+  const cfg = await getSePaySettings();
+
+  // If SEPAY_WEBHOOK_SECRET is configured, strictly verify Authorization header (Apikey <secret> or Bearer <secret>)
+  if (cfg.webhookSecret) {
+    const rawHeader =
+      req.headers.get('authorization') ||
+      req.headers.get('Authorization') ||
+      req.headers.get('x-webhook-secret') ||
+      '';
+    const providedSecret = rawHeader
+      .replace(/^(Apikey|Bearer)\s+/i, '')
+      .trim();
+    if (!providedSecret || !timingSafeSecretMatch(providedSecret, cfg.webhookSecret)) {
+      return jsonError('Webhook signature / API key không hợp lệ', 401);
+    }
   }
 
-  const normalized = {
-    id: tx.id ?? tx.referenceCode ?? `wh_${Date.now()}`,
-    amount_in: amountIn,
-    transaction_content: tx.content ?? tx.transaction_content ?? '',
-    transaction_date: tx.transactionDate ?? tx.transaction_date ?? new Date().toISOString(),
-    raw: tx,
-  };
+  if (!cfg.apiToken) {
+    return jsonError('SePay API Token chưa được cấu hình để xác thực giao dịch', 503);
+  }
 
-  const credited = await processSePayTransaction(normalized, null);
-  return jsonOk({ credited }, 'Webhook processed');
+  // SECURITY: Never trust transferAmount / content / id directly from incoming webhook body.
+  // Always verify directly against SePay's authenticated REST API (with in-flight deduplication).
+  await parseJsonBody(req);
+  try {
+    if (!globalSepay.__shopaccSepaySyncInflight) {
+      globalSepay.__shopaccSepaySyncInflight = syncFromVerifiedSePayApi(cfg, null).finally(() => {
+        globalSepay.__shopaccSepaySyncInflight = undefined;
+      });
+    }
+    const syncRes = await globalSepay.__shopaccSepaySyncInflight;
+    return jsonOk({ credited: syncRes.creditedTotal }, 'Webhook verified & processed');
+  } catch (err) {
+    return jsonError(err instanceof Error ? err.message : 'Không thể xác thực giao dịch với SePay', 502);
+  }
 }

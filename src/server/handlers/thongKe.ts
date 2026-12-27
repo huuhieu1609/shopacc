@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { requireAdminAuth } from '@/lib/auth';
-import { getCache, HOME_CACHE_KEY, setCache } from '@/lib/cache';
+import { coalesceCache, HOME_CACHE_KEY } from '@/lib/cache';
 import { getSiteConfigData } from '@/lib/siteConfig';
 import { diffForHumansVi, jsonOk, serializeForJson, toNumber } from '@/lib/helpers';
 
@@ -121,12 +121,8 @@ export async function handleTongQuan(req: Request) {
 }
 
 export async function handleDuLieuTrangChu() {
-  const cached = getCache<unknown>(HOME_CACHE_KEY);
-  if (cached) {
-    return jsonOk(cached, 'Thành công');
-  }
-
-  const [cauHinh, troChoi, danhMuc, sanPhamRaw, topOrderGrouped, recentOrders, recentDeposits] =
+  const payload = await coalesceCache(HOME_CACHE_KEY, 600, async () => {
+    const [cauHinh, troChoi, danhMuc, sanPhamRaw, topOrderGrouped, recentOrders, recentDeposits] =
     await Promise.all([
       getSiteConfigData(),
       prisma.troChoi.findMany({
@@ -282,15 +278,15 @@ export async function handleDuLieuTrangChu() {
     });
   }
 
-  const payload = serializeForJson({
-    cau_hinh: cauHinh,
-    tro_choi: troChoi,
-    danh_muc: danhMuc,
-    san_pham: sanPhamRaw,
-    top_nap: topNap,
-    realtime_activities: activities,
+    return serializeForJson({
+      cau_hinh: cauHinh,
+      tro_choi: troChoi,
+      danh_muc: danhMuc,
+      san_pham: sanPhamRaw,
+      top_nap: topNap,
+      realtime_activities: activities,
+    });
   });
 
-  setCache(HOME_CACHE_KEY, payload, 600);
   return jsonOk(payload, 'Thành công');
 }

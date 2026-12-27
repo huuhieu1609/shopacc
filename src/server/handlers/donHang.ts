@@ -1,9 +1,10 @@
 import crypto from 'node:crypto';
 import { prisma } from '@/lib/prisma';
-import { formatUser, requireAuth } from '@/lib/auth';
+import { formatUser, getClientIp, requireAuth } from '@/lib/auth';
 import { forgetCache, HOME_CACHE_KEY } from '@/lib/cache';
 import { safeDecrypt } from '@/lib/crypto';
 import { formatCodeTimestamp, jsonError, jsonOk, parseJsonBody, toInt, toNumber } from '@/lib/helpers';
+import { checkRateLimit, rateLimitError } from '@/lib/rateLimit';
 
 function shuffleIdsCrypto(ids: number[]): number[] {
   const arr = [...ids];
@@ -19,6 +20,12 @@ function shuffleIdsCrypto(ids: number[]): number[] {
 export async function handleMuaNgay(req: Request) {
   const auth = await requireAuth(req);
   if (auth.error || !auth.user) return auth.error;
+
+  const ip = getClientIp(req);
+  const rlUser = checkRateLimit(`buy-u:${auth.user.id_nguoi_dung}`, 10, 60_000);
+  if (!rlUser.allowed) return rateLimitError(rlUser.retryAfterSec);
+  const rlIp = checkRateLimit(`buy-ip:${ip}`, 20, 60_000);
+  if (!rlIp.allowed) return rateLimitError(rlIp.retryAfterSec);
 
   const body = await parseJsonBody(req);
   const idSanPham = toInt(body.id_san_pham);
@@ -36,6 +43,9 @@ export async function handleMuaNgay(req: Request) {
   }
 
   const giaBan = toNumber(sanPham.gia_ban);
+  if (!Number.isFinite(giaBan) || giaBan <= 0) {
+    return jsonError('Giá sản phẩm không hợp lệ', 422);
+  }
   const tongTien = giaBan * qty;
 
   try {
@@ -54,10 +64,30 @@ export async function handleMuaNgay(req: Request) {
         });
       }
 
-      const soDuTruoc = toNumber(vi.so_du);
-      if (soDuTruoc < tongTien) {
+      if (vi.trang_thai !== 'hoat_dong') {
+        throw new Error('Ví tiền của bạn đang tạm khóa.');
+      }
+
+      // Atomically debit balance first inside DB row lock to block concurrent double-spend race conditions
+      const debited = await tx.viTien.updateMany({
+        where: {
+          id_vi_tien: vi.id_vi_tien,
+          trang_thai: 'hoat_dong',
+          so_du: { gte: tongTien },
+        },
+        data: {
+          so_du: { decrement: tongTien },
+        },
+      });
+      if (debited.count !== 1) {
         throw new Error('Số dư ví không đủ để thanh toán. Vui lòng nạp thêm tiền!');
       }
+
+      const updatedVi = await tx.viTien.findUniqueOrThrow({
+        where: { id_vi_tien: vi.id_vi_tien },
+      });
+      const soDuSau = toNumber(updatedVi.so_du);
+      const soDuTruoc = soDuSau + tongTien;
 
       const candidateRows = await tx.taiKhoanGame.findMany({
         where: {
@@ -101,13 +131,7 @@ export async function handleMuaNgay(req: Request) {
       }
 
       const now = new Date();
-      const maDon = `DH${formatCodeTimestamp(now)}${Math.floor(10 + Math.random() * 90)}`;
-      const soDuSau = soDuTruoc - tongTien;
-
-      await tx.viTien.update({
-        where: { id_vi_tien: vi.id_vi_tien },
-        data: { so_du: soDuSau },
-      });
+      const maDon = `DH${formatCodeTimestamp(now)}${crypto.randomInt(10, 100)}`;
 
       await tx.giaoDichVi.create({
         data: {

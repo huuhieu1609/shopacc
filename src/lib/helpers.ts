@@ -22,11 +22,20 @@ export function jsonError(message: string, status = 400, errors?: Record<string,
   );
 }
 
+const MAX_JSON_BODY_BYTES = 5 * 1024 * 1024;
+
 export async function parseJsonBody(req: Request): Promise<Record<string, unknown>> {
+  const contentLength = Number(req.headers.get('content-length') || 0);
+  if (Number.isFinite(contentLength) && contentLength > MAX_JSON_BODY_BYTES) {
+    return {};
+  }
+
   const contentType = req.headers.get('content-type') || '';
   if (contentType.includes('application/json')) {
     try {
-      const parsed = await req.json();
+      const text = await req.text();
+      if (!text || text.length > MAX_JSON_BODY_BYTES) return {};
+      const parsed = JSON.parse(text);
       return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
     } catch {
       return {};
@@ -48,7 +57,7 @@ export async function parseJsonBody(req: Request): Promise<Record<string, unknow
   }
   try {
     const text = await req.text();
-    if (!text) return {};
+    if (!text || text.length > MAX_JSON_BODY_BYTES) return {};
     const parsed = JSON.parse(text);
     return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
   } catch {

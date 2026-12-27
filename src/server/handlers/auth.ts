@@ -10,9 +10,14 @@ import {
 import { generateRandomToken, hashPassword, sha256, verifyPassword } from '@/lib/crypto';
 import { jsonError, jsonOk, parseJsonBody } from '@/lib/helpers';
 import { sendPasswordResetEmail } from '@/lib/mailer';
+import { checkRateLimit, rateLimitError, resetRateLimit } from '@/lib/rateLimit';
 import { getSiteConfigData } from '@/lib/siteConfig';
 
 export async function handleDangNhap(req: Request) {
+  const ip = getClientIp(req);
+  const rl = checkRateLimit(`login-ip:${ip}`, 15, 5 * 60_000);
+  if (!rl.allowed) return rateLimitError(rl.retryAfterSec);
+
   const body = await parseJsonBody(req);
   const login = String(body.ten_dang_nhap || body.email || body.login || '').trim();
   const matKhau = String(body.mat_khau || '');
@@ -70,6 +75,11 @@ export async function handleDangNhap(req: Request) {
 }
 
 export async function handleAdminDangNhap(req: Request) {
+  const ip = getClientIp(req);
+  const rlKey = `admin-login-ip:${ip}`;
+  const rl = checkRateLimit(rlKey, 5, 15 * 60_000);
+  if (!rl.allowed) return rateLimitError(rl.retryAfterSec, `Quá nhiều lần đăng nhập sai. Vui lòng thử lại sau ${rl.retryAfterSec} giây.`);
+
   const body = await parseJsonBody(req);
   const login = String(body.ten_dang_nhap || '').trim();
   const matKhau = String(body.mat_khau || '');
@@ -124,12 +134,13 @@ export async function handleAdminDangNhap(req: Request) {
     data: {
       id_nguoi_dung: user.id_nguoi_dung,
       ma_token: hashedToken,
-      dia_chi_ip: getClientIp(req),
+      dia_chi_ip: ip,
       thiet_bi: buildSessionDevice(req.headers.get('user-agent') || '', hashedToken),
       het_han_luc: expiresAt,
       ngay_tao: now,
     },
   });
+  resetRateLimit(rlKey);
 
   return jsonOk(
     {
@@ -141,6 +152,10 @@ export async function handleAdminDangNhap(req: Request) {
 }
 
 export async function handleDangKy(req: Request) {
+  const ip = getClientIp(req);
+  const rl = checkRateLimit(`reg-ip:${ip}`, 5, 15 * 60_000);
+  if (!rl.allowed) return rateLimitError(rl.retryAfterSec, `Bạn đã tạo quá nhiều tài khoản từ IP này. Vui lòng thử lại sau ${rl.retryAfterSec} giây.`);
+
   const body = await parseJsonBody(req);
   const tenDangNhap = String(body.ten_dang_nhap || '').trim();
   const email = String(body.email || '').trim().toLowerCase();
@@ -189,7 +204,6 @@ export async function handleDangKy(req: Request) {
   const plainToken = generateRandomToken(30);
   const now = new Date();
   const expiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-  const ip = getClientIp(req);
   const ua = req.headers.get('user-agent') || '';
 
   const user = await prisma.$transaction(async (tx) => {
@@ -285,6 +299,10 @@ export async function handleThongTin(req: Request) {
 }
 
 export async function handleQuenMatKhau(req: Request) {
+  const ip = getClientIp(req);
+  const rlIp = checkRateLimit(`otp-req-ip:${ip}`, 5, 15 * 60_000);
+  if (!rlIp.allowed) return rateLimitError(rlIp.retryAfterSec);
+
   const body = await parseJsonBody(req);
   const email = String(body.email || '').trim().toLowerCase();
 
@@ -296,10 +314,22 @@ export async function handleQuenMatKhau(req: Request) {
     where: {
       email: { equals: email, mode: 'insensitive' },
     },
+    include: {
+      nguoi_dung_vai_tro: { include: { vai_tro: true } },
+    },
   });
 
   if (!user) {
     return jsonError('Không tìm thấy tài khoản nào đăng ký với email này', 404);
+  }
+
+  // Never allow resetting Admin/Staff passwords through public email OTP
+  const isStaffOrAdmin = (user.nguoi_dung_vai_tro || []).some((r) => {
+    const n = (r.vai_tro?.ten_vai_tro || '').trim().toLowerCase();
+    return n.includes('admin') || n.includes('quan_tri') || n.includes('nhan') || n === 'staff';
+  });
+  if (isStaffOrAdmin) {
+    return jsonError('Tài khoản Quản trị không hỗ trợ đặt lại mật khẩu qua OTP công khai.', 403);
   }
 
   if (user.trang_thai === 'bi_khoa') {
@@ -366,6 +396,10 @@ export async function handleQuenMatKhau(req: Request) {
 }
 
 export async function handleDatLaiMatKhau(req: Request) {
+  const ip = getClientIp(req);
+  const rlIp = checkRateLimit(`otp-verify-ip:${ip}`, 10, 15 * 60_000);
+  if (!rlIp.allowed) return rateLimitError(rlIp.retryAfterSec);
+
   const body = await parseJsonBody(req);
   const email = String(body.email || '').trim().toLowerCase();
   const maXacThuc = String(body.ma_xac_thuc || body.code || '').trim();
@@ -386,14 +420,30 @@ export async function handleDatLaiMatKhau(req: Request) {
     return jsonError('Xác nhận mật khẩu mới không khớp', 422);
   }
 
+  const rlEmail = checkRateLimit(`otp-verify-email:${email}`, 5, 15 * 60_000);
+  if (!rlEmail.allowed) {
+    return rateLimitError(rlEmail.retryAfterSec, 'Nhập sai mã OTP quá nhiều lần. Vui lòng yêu cầu mã mới sau 15 phút.');
+  }
+
   const user = await prisma.nguoiDung.findFirst({
     where: {
       email: { equals: email, mode: 'insensitive' },
+    },
+    include: {
+      nguoi_dung_vai_tro: { include: { vai_tro: true } },
     },
   });
 
   if (!user) {
     return jsonError('Không tìm thấy tài khoản với email này', 404);
+  }
+
+  const isStaffOrAdmin = (user.nguoi_dung_vai_tro || []).some((r) => {
+    const n = (r.vai_tro?.ten_vai_tro || '').trim().toLowerCase();
+    return n.includes('admin') || n.includes('quan_tri') || n.includes('nhan') || n === 'staff';
+  });
+  if (isStaffOrAdmin) {
+    return jsonError('Tài khoản Quản trị không hỗ trợ đặt lại mật khẩu qua OTP công khai.', 403);
   }
 
   const now = new Date();
@@ -408,8 +458,15 @@ export async function handleDatLaiMatKhau(req: Request) {
   });
 
   if (!tokenRecord) {
+    if (rlEmail.remaining === 0) {
+      await prisma.maDatLaiMatKhau.updateMany({
+        where: { id_nguoi_dung: user.id_nguoi_dung, da_su_dung: false },
+        data: { da_su_dung: true },
+      });
+    }
     return jsonError('Mã xác nhận không chính xác hoặc đã hết hạn', 422);
   }
+  resetRateLimit(`otp-verify-email:${email}`);
 
   const hashedPassword = await hashPassword(matKhau);
 
@@ -435,6 +492,9 @@ export async function handleDatLaiMatKhau(req: Request) {
 export async function handleDoiMatKhau(req: Request) {
   const auth = await requireAuth(req);
   if (auth.error || !auth.user) return auth.error;
+
+  const rl = checkRateLimit(`pwd-change-u:${auth.user.id_nguoi_dung}`, 10, 15 * 60_000);
+  if (!rl.allowed) return rateLimitError(rl.retryAfterSec);
 
   const body = await parseJsonBody(req);
   const matKhauCu = String(body.mat_khau_cu || '');
@@ -471,9 +531,19 @@ export async function handleDoiMatKhau(req: Request) {
   }
 
   const hashedPassword = await hashPassword(matKhauMoi);
-  await prisma.nguoiDung.update({
-    where: { id_nguoi_dung: auth.user.id_nguoi_dung },
-    data: { mat_khau: hashedPassword },
+  await prisma.$transaction(async (tx) => {
+    await tx.nguoiDung.update({
+      where: { id_nguoi_dung: auth.user!.id_nguoi_dung },
+      data: { mat_khau: hashedPassword },
+    });
+    if (auth.session) {
+      await tx.phienDangNhap.deleteMany({
+        where: {
+          id_nguoi_dung: auth.user!.id_nguoi_dung,
+          id_phien_dang_nhap: { not: auth.session.id_phien_dang_nhap },
+        },
+      });
+    }
   });
 
   return jsonOk(null, 'Đổi mật khẩu thành công!');
